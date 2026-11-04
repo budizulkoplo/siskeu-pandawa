@@ -83,8 +83,13 @@ Route::middleware('auth')->group(function () {
     Route::get('/penerimaan/{transaction}/print', [CashTransactionController::class, 'print'])->defaults('direction', 'in')->name('cash.in.print');
     Route::post('/penerimaan', [CashTransactionController::class, 'store'])->defaults('direction', 'in')->name('cash.in.store');
     Route::get('/pengeluaran', [CashTransactionController::class, 'index'])->defaults('direction', 'out')->name('cash.out');
+    Route::get('/pengeluaran/nomor', [CashTransactionController::class, 'number'])->name('cash.out.number');
+    Route::get('/pengeluaran/{transaction}/edit', [CashTransactionController::class, 'edit'])->name('cash.out.edit');
     Route::get('/pengeluaran/{transaction}/print', [CashTransactionController::class, 'print'])->defaults('direction', 'out')->name('cash.out.print');
+    Route::get('/pengeluaran/{transaction}/bukti', [CashTransactionController::class, 'attachment'])->name('cash.out.attachment');
     Route::post('/pengeluaran', [CashTransactionController::class, 'store'])->defaults('direction', 'out')->name('cash.out.store');
+    Route::put('/pengeluaran/{transaction}', [CashTransactionController::class, 'update'])->name('cash.out.update');
+    Route::delete('/pengeluaran/{transaction}', [CashTransactionController::class, 'destroy'])->name('cash.out.destroy');
 
     Route::prefix('laporan')->name('reports.')->group(function () {
         Route::get('/stok', [ReportController::class, 'stock'])->name('stock');

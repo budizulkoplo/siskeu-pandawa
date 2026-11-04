@@ -47,94 +47,115 @@
             </div>
 
             <div class="card-body">
-                <div class="table-responsive">
-                    <table id="masterTable" class="table table-sm table-hover w-100" style="font-size: 0.85rem;">
-                        <thead>
-                            <tr>
-                                <th width="5%">No</th>
-                                @if($type === 'users')
-                                    <th>Username</th><th>Nama</th><th>Email</th><th>Role</th><th>Status</th>
-                                @elseif($type === 'coa')
-                                    <th>Kode</th><th>Nama COA</th><th>Tipe</th><th>Induk</th><th>Status</th>
-                                @elseif($type === 'kategori')
-                                    <th>Kode</th><th>Nama Kategori</th><th>Deskripsi</th><th>Status</th>
-                                @elseif($type === 'lokasi')
-                                    <th>Kode</th><th>Nama Lokasi</th><th>Alamat</th><th>Status</th>
-                                @elseif($type === 'barang')
-                                    <th>Kode</th><th>Nama Barang</th><th>Kategori</th><th>Satuan</th><th>Harga Beli</th><th>Harga Jual</th><th>Status</th>
-                                @elseif(in_array($type, ['supplier', 'customer']))
-                                    <th>Kode</th><th>Nama {{ $label }}</th><th>Telepon</th><th>Email</th><th>Status</th>
-                                @elseif($type === 'erp')
-                                    <th>Kode</th><th>Nama Transaksi</th><th>Arah</th><th>COA</th><th>Status</th>
-                                @endif
-                                <th width="10%">Aksi</th>
-                            </tr>
-                        </thead>
-                        <tbody>
-                            @foreach($data['rows'] as $index => $row)
-                                @php
-                                    $rowJson = json_encode($row->toArray(), JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_AMP | JSON_HEX_QUOT);
-                                @endphp
+                @if($type === 'coa')
+                    @php
+                        $coaIds = $data['rows']->pluck('id')->map(fn ($id) => (int) $id)->all();
+                        $coaTree = $data['rows']->groupBy(fn ($account) => $account->parent_id && in_array((int) $account->parent_id, $coaIds, true)
+                            ? (int) $account->parent_id
+                            : 0);
+                    @endphp
+                    <div class="coa-toolbar">
+                        <div class="input-group input-group-sm coa-search">
+                            <span class="input-group-text"><i class="bi bi-search"></i></span>
+                            <input type="search" id="coaSearch" class="form-control" placeholder="Cari kode atau nama akun..." autocomplete="off">
+                        </div>
+                        <div class="btn-group btn-group-sm">
+                            <button type="button" class="btn btn-outline-secondary" id="coaExpand"><i class="bi bi-plus-square"></i> Buka semua</button>
+                            <button type="button" class="btn btn-outline-secondary" id="coaCollapse"><i class="bi bi-dash-square"></i> Tutup semua</button>
+                        </div>
+                        <span class="coa-summary" id="coaSummary">{{ $data['rows']->count() }} akun</span>
+                    </div>
+                    <div id="coaTree" class="coa-tree">
+                        @if($data['rows']->isEmpty())
+                            <div class="text-center text-muted py-4">Belum ada akun COA.</div>
+                        @else
+                            <ul class="coa-list">
+                                @include('master._coa-tree', ['coaTree' => $coaTree, 'parentId' => 0, 'path' => []])
+                            </ul>
+                        @endif
+                    </div>
+                @else
+                    <div class="table-responsive">
+                        <table id="masterTable" class="table table-sm table-hover w-100" style="font-size: 0.85rem;">
+                            <thead>
                                 <tr>
-                                    <td>{{ $index + 1 }}</td>
+                                    <th width="5%">No</th>
                                     @if($type === 'users')
-                                        <td>{{ $row->username }}</td>
-                                        <td>{{ $row->name }}</td>
-                                        <td>{{ $row->email ?: '-' }}</td>
-                                        <td>{{ $row->roles->pluck('name')->join(', ') ?: '-' }}</td>
-                                        <td><span class="badge {{ $row->status === 'aktif' ? 'bg-success' : 'bg-secondary' }}">{{ ucfirst($row->status ?: 'aktif') }}</span></td>
-                                    @elseif($type === 'coa')
-                                        <td>{{ $row->code }}</td>
-                                        <td>{{ $row->name }}</td>
-                                        <td>{{ ucfirst($row->type) }}</td>
-                                        <td>{{ $row->parent->code ?? '-' }}</td>
-                                        <td><span class="badge bg-success">Aktif</span></td>
+                                        <th>Username</th><th>Nama</th><th>Email</th><th>Role</th><th>Status</th>
                                     @elseif($type === 'kategori')
-                                        <td>{{ $row->code }}</td>
-                                        <td>{{ $row->name }}</td>
-                                        <td>{{ $row->description ?: '-' }}</td>
-                                        <td><span class="badge bg-success">Aktif</span></td>
+                                        <th>Kode</th><th>Nama Kategori</th><th>Deskripsi</th><th>Status</th>
                                     @elseif($type === 'lokasi')
-                                        <td>{{ $row->code }}</td>
-                                        <td>{{ $row->name }}</td>
-                                        <td>{{ $row->address ?: '-' }}</td>
-                                        <td><span class="badge {{ $row->is_active ? 'bg-success' : 'bg-secondary' }}">{{ $row->is_active ? 'Aktif' : 'Nonaktif' }}</span></td>
+                                        <th>Kode</th><th>Nama Lokasi</th><th>Alamat</th><th>Status</th>
                                     @elseif($type === 'barang')
-                                        <td>{{ $row->code }}</td>
-                                        <td>{{ $row->name }}</td>
-                                        <td>{{ $row->category->name ?? '-' }}</td>
-                                        <td>{{ $row->unit }}</td>
-                                        <td class="text-end">Rp {{ number_format((float) $row->purchase_price, 0, ',', '.') }}</td>
-                                        <td class="text-end">Rp {{ number_format((float) $row->sale_price, 0, ',', '.') }}</td>
-                                        <td><span class="badge {{ $row->is_active ? 'bg-success' : 'bg-secondary' }}">{{ $row->is_active ? 'Aktif' : 'Nonaktif' }}</span></td>
+                                        <th>Kode</th><th>Nama Barang</th><th>Kategori</th><th>Satuan</th><th>Harga Beli</th><th>Harga Jual</th><th>Status</th>
                                     @elseif(in_array($type, ['supplier', 'customer']))
-                                        <td>{{ $row->code }}</td>
-                                        <td>{{ $row->name }}</td>
-                                        <td>{{ $row->phone ?: '-' }}</td>
-                                        <td>{{ $row->email ?: '-' }}</td>
-                                        <td><span class="badge {{ $row->status !== 'nonaktif' ? 'bg-success' : 'bg-secondary' }}">{{ ucfirst($row->status ?: 'aktif') }}</span></td>
+                                        <th>Kode</th><th>Nama {{ $label }}</th><th>Telepon</th><th>Email</th><th>Status</th>
                                     @elseif($type === 'erp')
-                                        <td>{{ $row->code }}</td>
-                                        <td>{{ $row->name }}</td>
-                                        <td>{{ $row->direction === 'in' ? 'Masuk' : 'Keluar' }}</td>
-                                        <td>{{ $row->coa->code ?? '-' }}</td>
-                                        <td><span class="badge {{ $row->is_active ? 'bg-success' : 'bg-secondary' }}">{{ $row->is_active ? 'Aktif' : 'Nonaktif' }}</span></td>
+                                        <th>Kode</th><th>Nama Transaksi</th><th>Arah</th><th>COA</th><th>Status</th>
                                     @endif
-                                    <td class="text-center text-nowrap">
-                                        <button type="button" class="btn btn-sm btn-warning editMaster" data-id="{{ $row->id }}" data-row="{{ $rowJson }}" title="Edit">
-                                            <i class="bi bi-pencil"></i>
-                                        </button>
-                                        <form method="POST" action="{{ route('master.'.$type.'.destroy', $row->id) }}" class="d-inline" onsubmit="return confirm('Hapus data {{ $label }} ini?')">
-                                            @csrf
-                                            @method('DELETE')
-                                            <button type="submit" class="btn btn-sm btn-danger" title="Hapus"><i class="bi bi-trash"></i></button>
-                                        </form>
-                                    </td>
+                                    <th width="10%">Aksi</th>
                                 </tr>
-                            @endforeach
-                        </tbody>
-                    </table>
-                </div>
+                            </thead>
+                            <tbody>
+                                @foreach($data['rows'] as $index => $row)
+                                    @php
+                                        $rowJson = json_encode($row->toArray(), JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_AMP | JSON_HEX_QUOT);
+                                    @endphp
+                                    <tr>
+                                        <td>{{ $index + 1 }}</td>
+                                        @if($type === 'users')
+                                            <td>{{ $row->username }}</td>
+                                            <td>{{ $row->name }}</td>
+                                            <td>{{ $row->email ?: '-' }}</td>
+                                            <td>{{ $row->roles->pluck('name')->join(', ') ?: '-' }}</td>
+                                            <td><span class="badge {{ $row->status === 'aktif' ? 'bg-success' : 'bg-secondary' }}">{{ ucfirst($row->status ?: 'aktif') }}</span></td>
+                                        @elseif($type === 'kategori')
+                                            <td>{{ $row->code }}</td>
+                                            <td>{{ $row->name }}</td>
+                                            <td>{{ $row->description ?: '-' }}</td>
+                                            <td><span class="badge bg-success">Aktif</span></td>
+                                        @elseif($type === 'lokasi')
+                                            <td>{{ $row->code }}</td>
+                                            <td>{{ $row->name }}</td>
+                                            <td>{{ $row->address ?: '-' }}</td>
+                                            <td><span class="badge {{ $row->is_active ? 'bg-success' : 'bg-secondary' }}">{{ $row->is_active ? 'Aktif' : 'Nonaktif' }}</span></td>
+                                        @elseif($type === 'barang')
+                                            <td>{{ $row->code }}</td>
+                                            <td>{{ $row->name }}</td>
+                                            <td>{{ $row->category->name ?? '-' }}</td>
+                                            <td>{{ $row->unit }}</td>
+                                            <td class="text-end">Rp {{ number_format((float) $row->purchase_price, 0, ',', '.') }}</td>
+                                            <td class="text-end">Rp {{ number_format((float) $row->sale_price, 0, ',', '.') }}</td>
+                                            <td><span class="badge {{ $row->is_active ? 'bg-success' : 'bg-secondary' }}">{{ $row->is_active ? 'Aktif' : 'Nonaktif' }}</span></td>
+                                        @elseif(in_array($type, ['supplier', 'customer']))
+                                            <td>{{ $row->code }}</td>
+                                            <td>{{ $row->name }}</td>
+                                            <td>{{ $row->phone ?: '-' }}</td>
+                                            <td>{{ $row->email ?: '-' }}</td>
+                                            <td><span class="badge {{ $row->status !== 'nonaktif' ? 'bg-success' : 'bg-secondary' }}">{{ ucfirst($row->status ?: 'aktif') }}</span></td>
+                                        @elseif($type === 'erp')
+                                            <td>{{ $row->code }}</td>
+                                            <td>{{ $row->name }}</td>
+                                            <td>{{ $row->direction === 'in' ? 'Masuk' : 'Keluar' }}</td>
+                                            <td>{{ $row->coa->code ?? '-' }}</td>
+                                            <td><span class="badge {{ $row->is_active ? 'bg-success' : 'bg-secondary' }}">{{ $row->is_active ? 'Aktif' : 'Nonaktif' }}</span></td>
+                                        @endif
+                                        <td class="text-center text-nowrap">
+                                            <button type="button" class="btn btn-sm btn-warning editMaster" data-id="{{ $row->id }}" data-row="{{ $rowJson }}" title="Edit">
+                                                <i class="bi bi-pencil"></i>
+                                            </button>
+                                            <form method="POST" action="{{ route('master.'.$type.'.destroy', $row->id) }}" class="d-inline" onsubmit="return confirm('Hapus data {{ $label }} ini?')">
+                                                @csrf
+                                                @method('DELETE')
+                                                <button type="submit" class="btn btn-sm btn-danger" title="Hapus"><i class="bi bi-trash"></i></button>
+                                            </form>
+                                        </td>
+                                    </tr>
+                                @endforeach
+                            </tbody>
+                        </table>
+                    </div>
+                @endif
             </div>
         </div>
     </div>
@@ -214,27 +235,116 @@
 </div>
 @endsection
 
+@if($type === 'coa')
+@push('styles')
+<style>
+    .coa-toolbar { display:flex; align-items:center; gap:8px; flex-wrap:wrap; margin-bottom:14px; }
+    .coa-search { width:min(100%, 360px); }
+    .coa-summary { margin-left:auto; color:#6c757d; font-size:12px; }
+    .coa-tree { overflow-x:auto; }
+    .coa-list, .coa-children { list-style:none; margin:0; padding:0; }
+    .coa-children { margin-left:22px; padding-left:20px; border-left:1px solid #dee2e6; }
+    .coa-item { position:relative; }
+    .coa-children > .coa-item:before { content:''; position:absolute; left:-20px; top:17px; width:19px; border-top:1px solid #dee2e6; }
+    .coa-node { display:flex; align-items:center; justify-content:space-between; gap:8px; min-height:36px; padding:3px 6px; border-bottom:1px solid #edf0f2; border-radius:3px; }
+    .coa-node:hover { background:#f8f9fa; }
+    .coa-main { display:flex; align-items:center; gap:8px; min-width:0; }
+    .coa-toggle, .coa-spacer { width:22px; min-width:22px; text-align:center; }
+    .coa-toggle { border:0; background:transparent; color:#6c757d; padding:0; }
+    .coa-toggle:hover { color:#0d6efd; }
+    .coa-folder { color:#e0a800; width:16px; }
+    .coa-code { min-width:90px; font-weight:700; font-family:monospace; }
+    .coa-name { min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+    .coa-meta { display:flex; align-items:center; gap:5px; white-space:nowrap; }
+    .coa-type { font-size:11px; padding:3px 7px; border-radius:10px; background:#eef1f4; color:#495057; }
+    .coa-actions { display:flex; align-items:center; gap:3px; white-space:nowrap; opacity:.7; }
+    .coa-actions form { display:inline-block; margin:0; }
+    .coa-actions .btn { padding:2px 6px; line-height:1.4; }
+    .coa-node:hover .coa-actions, .coa-actions:focus-within { opacity:1; }
+    .coa-item.is-collapsed > .coa-children { display:none; }
+    .coa-item.is-filtered { display:none; }
+    @media (max-width:768px) {
+        .coa-search { width:100%; }
+        .coa-summary { width:100%; margin-left:0; }
+        .coa-actions { opacity:1; }
+    }
+</style>
+@endpush
+@endif
+
 @push('scripts')
 <script>
     $(function () {
         const modalElement = document.getElementById('masterModal');
         const masterModal = bootstrap.Modal.getOrCreateInstance(modalElement);
         const form = document.getElementById('masterForm');
-        const table = $('#masterTable').DataTable({
-            responsive: true,
-            autoWidth: false,
-            order: [[1, 'asc']],
-            language: {
-                emptyTable: 'Belum ada data {{ strtolower($label) }}',
-                search: 'Cari:',
-                lengthMenu: 'Tampilkan _MENU_ data',
-                info: 'Menampilkan _START_ sampai _END_ dari _TOTAL_ data',
-                infoEmpty: 'Menampilkan 0 sampai 0 dari 0 data',
-                zeroRecords: 'Data tidak ditemukan',
-                paginate: { first: 'Awal', last: 'Akhir', next: '›', previous: '‹' }
-            },
-            columnDefs: [{ targets: -1, orderable: false, searchable: false, className: 'text-center' }]
-        });
+        @if($type !== 'coa')
+            $('#masterTable').DataTable({
+                responsive: true,
+                autoWidth: false,
+                order: [[1, 'asc']],
+                language: {
+                    emptyTable: 'Belum ada data {{ strtolower($label) }}',
+                    search: 'Cari:',
+                    lengthMenu: 'Tampilkan _MENU_ data',
+                    info: 'Menampilkan _START_ sampai _END_ dari _TOTAL_ data',
+                    infoEmpty: 'Menampilkan 0 sampai 0 dari 0 data',
+                    zeroRecords: 'Data tidak ditemukan',
+                    paginate: { first: 'Awal', last: 'Akhir', next: '›', previous: '‹' }
+                },
+                columnDefs: [{ targets: -1, orderable: false, searchable: false, className: 'text-center' }]
+            });
+        @else
+            const tree = document.getElementById('coaTree');
+            const items = Array.from(tree.querySelectorAll('.coa-item'));
+            const summary = document.getElementById('coaSummary');
+            const defaultSummary = summary ? summary.textContent.trim() : '';
+
+            function setExpanded(item, expanded) {
+                item.classList.toggle('is-collapsed', !expanded);
+                const toggle = item.querySelector(':scope > .coa-node .coa-toggle');
+                if (toggle) {
+                    toggle.setAttribute('aria-expanded', expanded ? 'true' : 'false');
+                    toggle.querySelector('i').className = expanded ? 'bi bi-chevron-down' : 'bi bi-chevron-right';
+                }
+            }
+
+            tree.querySelectorAll('.coa-toggle').forEach(function (toggle) {
+                toggle.addEventListener('click', function () {
+                    const item = this.closest('.coa-item');
+                    setExpanded(item, item.classList.contains('is-collapsed'));
+                });
+            });
+
+            $('#coaExpand').on('click', function () { items.forEach(item => setExpanded(item, true)); });
+            $('#coaCollapse').on('click', function () { items.forEach(item => setExpanded(item, false)); });
+
+            $('#coaSearch').on('input', function () {
+                const term = this.value.trim().toLocaleLowerCase();
+                let matches = 0;
+
+                items.forEach(function (item) {
+                    const matchesSearch = !term || item.dataset.search.includes(term);
+                    item.classList.toggle('is-filtered', !matchesSearch);
+                    if (matchesSearch) matches++;
+                });
+
+                if (term) {
+                    items.forEach(function (item) {
+                        if (item.classList.contains('is-filtered')) return;
+                        let parent = item.parentElement.closest('.coa-item');
+                        while (parent) {
+                            parent.classList.remove('is-filtered');
+                            setExpanded(parent, true);
+                            parent = parent.parentElement.closest('.coa-item');
+                        }
+                    });
+                    summary.textContent = matches + ' hasil ditemukan';
+                } else {
+                    summary.textContent = defaultSummary;
+                }
+            });
+        @endif
 
         function resetForm() {
             form.reset();

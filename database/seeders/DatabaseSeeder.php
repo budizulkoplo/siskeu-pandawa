@@ -17,6 +17,8 @@ class DatabaseSeeder extends Seeder
 {
     public function run(): void
     {
+        $this->call(StandardCoaSeeder::class);
+
         $admin = User::updateOrCreate(['username' => 'admin'], ['name' => 'Administrator Pandawa', 'email' => 'admin@pandawa.local', 'password' => 'password', 'status' => 'aktif']);
         $superadmin = Role::firstOrCreate(['name' => 'superadmin', 'guard_name' => 'web']);
         $admin->assignRole($superadmin);

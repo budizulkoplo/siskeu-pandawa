@@ -5,6 +5,7 @@
     @include('partials.head')
     <link rel="icon" type="image/png" href="{{ asset($setting?->path_logo ?: 'logo.png') }}?v={{ $setting?->updated_at?->timestamp ?? 1 }}"/>
     @if (isset($csscustom)){{ $csscustom }}@endif
+    @stack('styles')
     @vite(['resources/js/app.js'])
 </head>
 <body class="layout-fixed sidebar-expand-lg bg-body-tertiary" id="bdy">

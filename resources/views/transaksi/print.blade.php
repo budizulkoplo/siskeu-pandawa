@@ -5,7 +5,11 @@
     $date = $transaction->transaction_date;
     $party = $isPurchase ? $transaction->supplier : ($isCash ? null : $transaction->customer);
     $partyName = $party?->name ?: (!$isPurchase && !$isCash ? ($transaction->customer_name ?: 'Customer Umum') : '-');
-    $subtotal = $isCash ? $transaction->amount : $transaction->subtotal;
+    $hasCashDetails = $isCash && $transaction->direction === 'out' && $transaction->details->isNotEmpty();
+    $cashMoneyDecimals = $hasCashDetails ? 2 : 0;
+    $subtotal = $isCash
+        ? ($hasCashDetails ? $transaction->details->sum('subtotal') : $transaction->amount)
+        : $transaction->subtotal;
     $discount = $isCash ? 0 : $transaction->discount;
     $tax = $isCash ? 0 : $transaction->tax;
     $total = $isCash ? $transaction->amount : $transaction->total;
@@ -60,22 +64,41 @@
         <h2 style="text-align:center;margin-top:5px">{{ $title }}</h2>
     </div>
     <div class="grid info">
-        <div class="cell"><strong>{{ $isPurchase ? 'Supplier:' : ($isCash ? 'Keterangan:' : 'Customer:') }}</strong><br>{{ $isCash ? $transaction->description : $partyName }}<br>@if($party){{ $party->address }}<br>{{ $party->phone }}@endif</div>
-        <div class="cell right"><strong>NO:</strong> {{ $number }}<br><strong>TGL:</strong> {{ $date?->format('d F Y') }}<br>@if(!$isCash)<strong>JATUH TEMPO:</strong> {{ optional($transaction->due_date)->format('d F Y') ?: '-' }}@endif</div>
+        <div class="cell"><strong>{{ $isPurchase ? 'Supplier:' : ($isCash ? ($transaction->direction === 'out' ? 'Nama Transaksi:' : 'Keterangan:') : 'Customer:') }}</strong><br>{{ $isCash ? ($transaction->direction === 'out' ? ($transaction->transaction_name ?: $transaction->description) : $transaction->description) : $partyName }}<br>@if($party){{ $party->address }}<br>{{ $party->phone }}@endif</div>
+        <div class="cell right"><strong>NO:</strong> {{ $number }}<br><strong>TGL:</strong> {{ $date?->format('d F Y') }}<br>@if($isCash && $transaction->direction === 'out')<strong>PEMBAYARAN:</strong> {{ $transaction->payment_method === 'tempo' ? 'Tempo' : 'Cash' }}<br>@if($transaction->payment_method === 'tempo')<strong>JATUH TEMPO:</strong> {{ optional($transaction->due_date)->format('d F Y') ?: '-' }}<br>@endif @elseif(!$isCash)<strong>JATUH TEMPO:</strong> {{ optional($transaction->due_date)->format('d F Y') ?: '-' }}@endif</div>
     </div>
     <table>
-        <thead><tr><th>No</th><th>Nama / Deskripsi</th><th>Qty</th><th>No Batch</th><th>Harga Satuan</th><th>Total</th></tr></thead>
+        <thead>
+            @if($hasCashDetails)
+                <tr><th>No</th><th>Akun COA</th><th>Keterangan</th><th>Qty</th><th>Harga Satuan</th><th>Subtotal</th></tr>
+            @else
+                <tr><th>No</th><th>Nama / Deskripsi</th><th>Qty</th><th>No Batch</th><th>Harga Satuan</th><th>Total</th></tr>
+            @endif
+        </thead>
         <tbody>
         @if($isCash)
-            <tr><td>1</td><td>{{ $transaction->description }}</td><td>1</td><td>-</td><td class="num">Rp {{ number_format($transaction->amount, 0, ',', '.') }}</td><td class="num">Rp {{ number_format($transaction->amount, 0, ',', '.') }}</td></tr>
+            @if($hasCashDetails)
+                @foreach($transaction->details as $no => $detail)
+                    <tr>
+                        <td>{{ $no + 1 }}</td>
+                        <td>{{ $detail->coa?->code }}{{ $detail->coa ? ' - '.$detail->coa->name : '' }}</td>
+                        <td>{{ $detail->description }}</td>
+                        <td>{{ number_format((float) $detail->quantity, 3, ',', '.') }}</td>
+                        <td class="num">Rp {{ number_format((float) $detail->unit_price, 2, ',', '.') }}</td>
+                        <td class="num">Rp {{ number_format((float) $detail->subtotal, 2, ',', '.') }}</td>
+                    </tr>
+                @endforeach
+            @else
+                <tr><td>1</td><td>{{ $transaction->description }}</td><td>1</td><td>-</td><td class="num">Rp {{ number_format($transaction->amount, 0, ',', '.') }}</td><td class="num">Rp {{ number_format($transaction->amount, 0, ',', '.') }}</td></tr>
+            @endif
         @else
             @foreach($transaction->details as $no => $detail)
                 <tr><td>{{ $no + 1 }}</td><td>{{ $detail->item?->name ?: '-' }}</td><td>{{ number_format($detail->quantity, 3, ',', '.') }} {{ $detail->item?->unit }}</td><td>{{ $detail->batch_no ?: '-' }}</td><td class="num">Rp {{ number_format($detail->price, 0, ',', '.') }}</td><td class="num">Rp {{ number_format($detail->total, 0, ',', '.') }}</td></tr>
             @endforeach
         @endif
-        <tr><td colspan="5" class="num">Sub Total</td><td class="num">Rp {{ number_format($subtotal, 0, ',', '.') }}</td></tr>
+        <tr><td colspan="5" class="num">{{ $hasCashDetails ? 'SUBTOTAL' : 'Sub Total' }}</td><td class="num">Rp {{ number_format($subtotal, $cashMoneyDecimals, ',', '.') }}</td></tr>
         @if(!$isCash)<tr><td colspan="5" class="num">Diskon</td><td class="num">Rp {{ number_format($discount, 0, ',', '.') }}</td></tr><tr><td colspan="5" class="num">PPN</td><td class="num">Rp {{ number_format($tax, 0, ',', '.') }}</td></tr>@endif
-        <tr class="total"><td colspan="5" class="num">TOTAL</td><td class="num">Rp {{ number_format($total, 0, ',', '.') }}</td></tr>
+        <tr class="total"><td colspan="5" class="num">{{ $hasCashDetails ? 'GRAND TOTAL' : 'TOTAL' }}</td><td class="num">Rp {{ number_format($total, $cashMoneyDecimals, ',', '.') }}</td></tr>
         </tbody>
     </table>
     <p style="margin-top:8px"><strong>Terbilang:</strong> {{ ucfirst(trim($terbilang($total))) }} rupiah</p>
