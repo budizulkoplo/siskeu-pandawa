@@ -7,7 +7,6 @@
     "license": "MIT",
     "require": {
         "php": "^8.2",
-        "ext-redis": "*",
         "barryvdh/laravel-dompdf": "^3.1",
         "doctrine/dbal": "^4.2",
         "laravel/framework": "^12.0",
@@ -16,7 +15,6 @@
         "maatwebsite/excel": "^3.1",
         "mike42/escpos-php": "^4.0",
         "phpoffice/phpspreadsheet": "^1.30",
-        "predis/predis": "^3.0",
         "simplesoftwareio/simple-qrcode": "^4.2",
         "spatie/image": "^3.8",
         "spatie/laravel-image-optimizer": "^1.8",
