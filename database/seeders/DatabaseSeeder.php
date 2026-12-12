@@ -177,6 +177,7 @@ class DatabaseSeeder extends Seeder
         foreach ([
             ['Role', 'settings.roles', 'bi bi-shield-lock'], ['Menu', 'settings.menus', 'bi bi-list-nested'],
             ['ERP Master', 'master.erp', 'bi bi-gear'],
+            ['Config System', 'settings.company', 'bi bi-sliders'],
         ] as $index => [$name, $link, $icon]) $ensureMenu($name, $link, $icon, 41 + $index, $settings->id);
     }
 }

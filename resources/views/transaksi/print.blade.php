@@ -103,6 +103,8 @@
     </table>
     <p style="margin-top:8px"><strong>Terbilang:</strong> {{ ucfirst(trim($terbilang($total))) }} rupiah</p>
     @if(!$isCash && $transaction->notes)<p style="margin-top:8px">{{ $transaction->notes }}</p>@endif
-    <div class="footer"><div><strong>Pembayaran melalui transfer ke:</strong><br>{{ $setting?->bank_name }}<br>No. Rekening: {{ $setting?->bank_account }}<br>a.n. {{ $setting?->bank_account_name }}</div><div class="signature">{{ $setting?->nama_perusahaan ?: 'PT Pandawa' }}<div class="line"></div>Penanggung Jawab</div></div>
+    <div class="footer"><div><strong>Pembayaran melalui transfer ke:</strong><br>{{ $setting?->bank_name }}<br>No. Rekening: {{ $setting?->bank_account }}<br>a.n. {{ $setting?->bank_account_name }}</div><div class="signature">{{ $setting?->nama_perusahaan ?: 'PT Pandawa' }}<div class="line"></div>@if($setting?->nama_direktur)<strong>{{ $setting->nama_direktur }}</strong><br>@endif
+            Direktur
+        </div></div>
 </body>
 </html>

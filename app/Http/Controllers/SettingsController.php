@@ -132,6 +132,27 @@ class SettingsController extends Controller
 
     public function storeMenu(Request $request) { $request->validate(['name' => 'required', 'link' => 'nullable']); Menu::create($request->only(['name', 'link', 'icon', 'parent_id', 'role', 'seq'])); return back()->with('success', 'Menu berhasil disimpan.'); }
     public function deleteMenu(Menu $menu) { $menu->delete(); return back()->with('success', 'Menu berhasil dihapus.'); }
-    public function company() { return view('settings.company', ['setting' => Setting::firstOrCreate([])]); }
-    public function updateCompany(Request $request) { $setting = Setting::firstOrCreate([]); $setting->update($request->only(['nama_perusahaan', 'alamat', 'telepon', 'path_logo', 'npwp', 'bank_name', 'bank_account', 'bank_account_name'])); return back()->with('success', 'Pengaturan perusahaan berhasil disimpan.'); }
+    public function company()
+    {
+        return view('settings.company', ['setting' => Setting::firstOrCreate([])]);
+    }
+
+    public function updateCompany(Request $request)
+    {
+        $validated = $request->validate([
+            'nama_perusahaan' => ['required', 'string', 'max:255'],
+            'alamat' => ['nullable', 'string', 'max:2000'],
+            'telepon' => ['nullable', 'string', 'max:50'],
+            'path_logo' => ['nullable', 'string', 'max:255'],
+            'npwp' => ['nullable', 'string', 'max:50'],
+            'bank_name' => ['nullable', 'string', 'max:150'],
+            'bank_account' => ['nullable', 'string', 'max:50'],
+            'bank_account_name' => ['nullable', 'string', 'max:150'],
+            'nama_direktur' => ['nullable', 'string', 'max:255'],
+        ]);
+
+        Setting::firstOrCreate([])->update($validated);
+
+        return back()->with('success', 'Config System berhasil disimpan.');
+    }
 }

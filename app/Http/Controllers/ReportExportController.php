@@ -9,6 +9,7 @@ use App\Models\InventoryMovement;
 use App\Models\Item;
 use App\Models\Purchase;
 use App\Models\Sale;
+use App\Models\Setting;
 use App\Models\TransactionLog;
 use Barryvdh\DomPDF\Facade\Pdf;
 use Illuminate\Http\Request;
@@ -30,6 +31,7 @@ class ReportExportController extends Controller
                 'title' => $dataset['title'],
                 'headers' => $dataset['headers'],
                 'rows' => $dataset['rows'],
+                'setting' => Setting::first(),
             ])->setPaper('a4', 'landscape')->download($filename . '.pdf');
         }
 

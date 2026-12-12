@@ -8,6 +8,7 @@ use App\Models\Invoice;
 use App\Models\Item;
 use App\Models\ItemStock;
 use App\Models\Location;
+use App\Models\Setting;
 use App\Services\InventoryService;
 use App\Services\AuditService;
 use Illuminate\Http\Request;
@@ -170,5 +171,11 @@ class DeliveryOrderController extends Controller
         return redirect()->route('delivery.show', $order)->with('success', 'Surat jalan berhasil dibuat.');
     }
 
-    public function show(DeliveryOrder $deliveryOrder) { return view('delivery.show', ['order' => $deliveryOrder->load(['customer', 'invoice', 'sourceLocation', 'destinationLocation', 'items.item'])]); }
+    public function show(DeliveryOrder $deliveryOrder)
+    {
+        return view('delivery.show', [
+            'order' => $deliveryOrder->load(['customer', 'invoice', 'sourceLocation', 'destinationLocation', 'items.item']),
+            'setting' => Setting::first(),
+        ]);
+    }
 }
