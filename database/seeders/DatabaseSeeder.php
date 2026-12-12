@@ -10,6 +10,9 @@ use App\Models\Location;
 use App\Models\Menu;
 use App\Models\Setting;
 use App\Models\User;
+use App\Models\Doctor;
+use App\Models\FinancialAccount;
+use App\Models\Item;
 use Illuminate\Database\Seeder;
 use Spatie\Permission\Models\Role;
 
@@ -29,6 +32,93 @@ class DatabaseSeeder extends Seeder
         Category::firstOrCreate(['code' => 'UMUM'], ['name' => 'Umum']);
         Location::firstOrCreate(['code' => 'UTAMA'], ['name' => 'Gudang Utama']);
         Customer::firstOrCreate(['code' => 'UMUM'], ['name' => 'Customer Umum', 'status' => 'aktif']);
+
+        $alkesCategory = Category::firstOrCreate(['code' => 'ALKES'], ['name' => 'Alat Kesehatan']);
+
+        $items = [
+            ['KOD-CORT-18', 'Cortical Screw ST 3,5 mm - 18 mm', 'pcs', 157648.00, 157648.00],
+            ['KOD-CORT-20', 'Cortical Screw ST 3,5 mm - 20 mm', 'pcs', 157648.00, 157648.00],
+            ['KOD-CORT-22', 'Cortical Screw ST 3,5 mm - 22 mm', 'pcs', 157648.00, 157648.00],
+            ['KOD-CORT-26', 'Cortical Screw ST 3,5 mm - 26 mm', 'pcs', 157648.00, 157648.00],
+            ['KOD-CORT-28', 'Cortical Screw ST 3,5 mm - 28 mm', 'pcs', 151585.00, 151585.00],
+            ['KOD-CANC-22', 'Cancellous Screw FT 3,5 mm - 22 mm', 'pcs', 1152041.00, 1152041.00],
+            ['KOD-DCP-6H', 'Small DCP Plate 6 H', 'pcs', 1152041.00, 1152041.00],
+            ['KOD-DCP-8H', 'Small DCP Plate 8 H', 'pcs', 1189795.00, 1189795.00],
+        ];
+        foreach ($items as [$code, $name, $unit, $price1, $price2]) {
+            Item::updateOrCreate(
+                ['code' => $code],
+                [
+                    'name' => $name,
+                    'category_id' => $alkesCategory->id,
+                    'unit' => $unit,
+                    'purchase_price' => 0,
+                    'sale_price' => $price1,
+                    'sale_price_2' => $price2,
+                    'minimum_stock' => 0,
+                    'is_active' => true,
+                ]
+            );
+        }
+
+        $rsLocation = Location::updateOrCreate(
+            ['code' => 'RS-DIPONEGORO'],
+            ['name' => 'Gudang RS Nasional Diponegoro', 'address' => 'Jl. Prof. Moeljono S., Tembalang, Kota Semarang, Jawa Tengah 50275', 'is_active' => true]
+        );
+        $rs = Customer::updateOrCreate(
+            ['code' => 'RS-0001'],
+            [
+                'name' => 'RS Nasional Diponegoro',
+                'category' => 'rumah_sakit',
+                'location_id' => $rsLocation->id,
+                'address' => 'Jl. Prof. Moeljono S., Tembalang, Kota Semarang, Jawa Tengah 50275',
+                'phone' => null,
+                'email' => null,
+                'pic' => null,
+                'status' => 'aktif',
+                'notes' => null,
+            ]
+        );
+        $rsLocation->update(['customer_id' => $rs->id]);
+
+        Doctor::updateOrCreate(
+            ['code' => 'DOK-0001'],
+            [
+                'customer_id' => $rs->id,
+                'name' => 'dr. Roobin Sp. Ot',
+                'specialty' => 'Orthopaedi',
+                'phone' => null,
+                'email' => null,
+                'fee_percent' => 0,
+                'is_active' => true,
+            ]
+        );
+
+        $bankCoa = Coa::where('code', '1100')->first();
+        FinancialAccount::updateOrCreate(
+            ['code' => 'CIMB-NIAGA-SYARIAH'],
+            [
+                'name' => 'Bank CIMB Niaga Syariah',
+                'bank_name' => 'Bank CIMB Niaga Syariah',
+                'account_number' => '860024324800',
+                'coa_id' => $bankCoa?->id,
+                'opening_balance' => 0,
+                'current_balance' => 0,
+                'is_active' => true,
+            ]
+        );
+        FinancialAccount::updateOrCreate(
+            ['code' => 'MANDIRI'],
+            [
+                'name' => 'Bank Mandiri',
+                'bank_name' => 'Bank Mandiri',
+                'account_number' => '1360080250050',
+                'coa_id' => $bankCoa?->id,
+                'opening_balance' => 0,
+                'current_balance' => 0,
+                'is_active' => true,
+            ]
+        );
         $roles = 'superadmin;admin;keuangan;gudang';
         $ensureMenu = function (string $name, ?string $link, string $icon, int $seq, ?int $parentId = null) use ($roles): Menu {
             return Menu::updateOrCreate(
@@ -47,15 +137,37 @@ class DatabaseSeeder extends Seeder
         ] as $index => [$name, $link, $icon]) $ensureMenu($name, $link, $icon, 11 + $index, $master->id);
 
         $transactions = $ensureMenu('TRANSAKSI', null, 'bi bi-arrow-left-right', 20);
-        foreach ([
-            ['Pembelian', 'purchases.index', 'bi bi-cart-plus'], ['Penjualan', 'sales.index', 'bi bi-cart-check'],
-            ['Penerimaan', 'cash.in', 'bi bi-box-arrow-in-down'], ['Pengeluaran', 'cash.out', 'bi bi-box-arrow-up'],
-            ['Invoice', 'invoices.index', 'bi bi-receipt'], ['Surat Jalan', 'delivery.index', 'bi bi-truck'],
-        ] as $index => [$name, $link, $icon]) $ensureMenu($name, $link, $icon, 21 + $index, $transactions->id);
+        $transactionMenus = [
+            ['Pengeluaran', 'cash.out', 'bi bi-box-arrow-up'],
+            ['Invoice', 'invoices.index', 'bi bi-receipt'],
+            ['Reimbursement', 'reimbursements.index', 'bi bi-cash-coin'],
+            ['Stok', 'reports.stock', 'bi bi-boxes'],
+            ['Kirim Barang', 'delivery.index', 'bi bi-truck'],
+            ['Stok Opname', 'stock-opname.index', 'bi bi-card-checklist'],
+        ];
+        $transactionMenuNames = array_column($transactionMenus, 0);
+        Menu::where('parent_id', $transactions->id)
+            ->whereNotIn('name', $transactionMenuNames)
+            ->get()
+            ->each
+            ->delete();
+        foreach ($transactionMenus as $index => [$name, $link, $icon]) {
+            if ($name === 'Stok') {
+                $stockMenu = Menu::firstOrNew(['name' => $name, 'parent_id' => $transactions->id]);
+                $stockMenu->fill(['link' => $link, 'icon' => $icon, 'role' => $roles, 'seq' => 21 + $index])->save();
+                continue;
+            }
+            $ensureMenu($name, $link, $icon, 21 + $index, $transactions->id);
+        }
 
         $reports = $ensureMenu('LAPORAN', null, 'bi bi-bar-chart', 30);
+        Menu::where('parent_id', $reports->id)
+            ->whereIn('name', ['Stok', 'Laporan Stok'])
+            ->get()
+            ->each
+            ->delete();
         foreach ([
-            ['Stok', 'reports.stock', 'bi bi-boxes'], ['Kartu Stok', 'reports.movements', 'bi bi-arrow-left-right'],
+            ['Kartu Stok', 'reports.movements', 'bi bi-arrow-left-right'],
             ['Arus Kas', 'reports.cashflow', 'bi bi-journal-text'], ['Log Perubahan', 'reports.logs', 'bi bi-clock-history'],
             ['Laba Rugi', 'reports.profit-loss', 'bi bi-graph-up'], ['Neraca', 'reports.balance-sheet', 'bi bi-bank'],
             ['Piutang', 'reports.receivables', 'bi bi-person-lines-fill'], ['Hutang', 'reports.payables', 'bi bi-receipt-cutoff'],

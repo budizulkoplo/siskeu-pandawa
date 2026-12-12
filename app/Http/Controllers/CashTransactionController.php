@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Models\CashTransaction;
 use App\Models\Coa;
 use App\Models\ErpTransactionCode;
+use App\Models\FinancialAccount;
 use App\Services\AuditService;
 use Barryvdh\DomPDF\Facade\Pdf;
 use Illuminate\Http\Request;
@@ -53,6 +54,7 @@ class CashTransactionController extends Controller
             'nextTransactionNo' => $direction === 'out'
                 ? $this->nextTransactionNumber('out', $previewDate)
                 : null,
+            'accounts' => FinancialAccount::where('is_active', true)->orderBy('name')->get(),
         ]);
     }
 
@@ -73,6 +75,7 @@ class CashTransactionController extends Controller
 
         $rules = [
             'transaction_date' => ['required', 'date_format:Y-m-d'],
+            'financial_account_id' => ['nullable', 'integer', 'exists:financial_accounts,id'],
         ];
 
         if ($direction === 'out') {
@@ -137,6 +140,7 @@ class CashTransactionController extends Controller
                     'attachment_path' => $attachmentPath,
                     'coa_id' => $direction === 'in' ? ($request->integer('coa_id') ?: null) : null,
                     'erp_code_id' => $direction === 'in' ? ($request->integer('erp_code_id') ?: null) : null,
+                    'financial_account_id' => $request->integer('financial_account_id') ?: null,
                     'amount' => $grandTotal,
                     'description' => $direction === 'out' ? $validated['transaction_name'] : $validated['description'],
                     'created_by' => auth()->id(),
@@ -150,6 +154,12 @@ class CashTransactionController extends Controller
                         'unit_price' => $detail['unit_price'],
                         'subtotal' => $detail['subtotal'],
                     ])->all());
+                }
+                if ($request->integer('financial_account_id')) {
+                    $account = FinancialAccount::lockForUpdate()->findOrFail($request->integer('financial_account_id'));
+                    $direction === 'in'
+                        ? $account->increment('current_balance', $grandTotal)
+                        : $account->decrement('current_balance', $grandTotal);
                 }
 
                 return $transaction;

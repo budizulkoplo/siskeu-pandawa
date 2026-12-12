@@ -21,6 +21,7 @@ class CashTransaction extends Model
         'attachment_path',
         'coa_id',
         'erp_code_id',
+        'financial_account_id',
         'amount',
         'description',
         'reference_type',

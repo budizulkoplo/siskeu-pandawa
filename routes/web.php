@@ -7,11 +7,13 @@ use App\Http\Controllers\DeliveryOrderController;
 use App\Http\Controllers\InvoiceController;
 use App\Http\Controllers\MasterController;
 use App\Http\Controllers\PurchaseController;
+use App\Http\Controllers\ReimbursementController;
 use App\Http\Controllers\ReportController;
 use App\Http\Controllers\ReportExportController;
 use App\Http\Controllers\SaleController;
 use App\Http\Controllers\SettingController;
 use App\Http\Controllers\SettingsController;
+use App\Http\Controllers\StockOpnameController;
 use Illuminate\Support\Facades\Route;
 
 Route::get('/', fn () => redirect()->route('login'));
@@ -25,7 +27,7 @@ Route::middleware('auth')->group(function () {
     Route::get('/dashboard', [DashboardController::class, 'index'])->name('dashboard');
 
     Route::prefix('master')->name('master.')->group(function () {
-        foreach (['users', 'coa', 'kategori', 'lokasi', 'barang', 'supplier', 'customer', 'erp'] as $type) {
+        foreach (['users', 'coa', 'kategori', 'lokasi', 'barang', 'supplier', 'customer', 'doctor', 'pegawai', 'rekening', 'erp'] as $type) {
             Route::get("/{$type}", [MasterController::class, 'index'])->defaults('type', $type)->name($type);
             Route::post("/{$type}", [MasterController::class, 'store'])->defaults('type', $type)->name("{$type}.store");
             Route::delete("/{$type}/{id}", [MasterController::class, 'destroy'])->defaults('type', $type)->name("{$type}.destroy");
@@ -69,15 +71,30 @@ Route::middleware('auth')->group(function () {
         Route::get('/', [InvoiceController::class, 'index'])->name('index');
         Route::get('/create', [InvoiceController::class, 'create'])->name('create');
         Route::post('/', [InvoiceController::class, 'store'])->name('store');
+        Route::get('/{invoice}/edit', [InvoiceController::class, 'edit'])->name('edit');
+        Route::put('/{invoice}', [InvoiceController::class, 'update'])->name('update');
         Route::get('/{invoice}', [InvoiceController::class, 'show'])->name('show');
         Route::get('/{invoice}/print', [InvoiceController::class, 'print'])->name('print');
         Route::post('/{invoice}/payment', [InvoiceController::class, 'payment'])->name('payment');
     });
     Route::prefix('surat-jalan')->name('delivery.')->group(function () {
         Route::get('/', [DeliveryOrderController::class, 'index'])->name('index');
+        Route::get('/dari-stok', [DeliveryOrderController::class, 'createFromStock'])->name('stock.create');
+        Route::post('/dari-stok', [DeliveryOrderController::class, 'storeFromStock'])->name('stock.store');
         Route::get('/from-invoice/{invoice}', [DeliveryOrderController::class, 'create'])->name('create');
         Route::post('/from-invoice/{invoice}', [DeliveryOrderController::class, 'store'])->name('store');
         Route::get('/{deliveryOrder}', [DeliveryOrderController::class, 'show'])->name('show');
+    });
+    Route::prefix('stok-opname')->name('stock-opname.')->group(function () {
+        Route::get('/', [StockOpnameController::class, 'index'])->name('index');
+        Route::post('/', [StockOpnameController::class, 'store'])->name('store');
+        Route::post('/{stockOpname}/actual', [StockOpnameController::class, 'updateActual'])->name('actual');
+        Route::put('/{stockOpname}/close', [StockOpnameController::class, 'close'])->name('close');
+    });
+    Route::prefix('reimbursement')->name('reimbursements.')->group(function () {
+        Route::get('/', [ReimbursementController::class, 'index'])->name('index');
+        Route::post('/', [ReimbursementController::class, 'store'])->name('store');
+        Route::patch('/{reimbursement}/status', [ReimbursementController::class, 'updateStatus'])->name('status');
     });
     Route::get('/penerimaan', [CashTransactionController::class, 'index'])->defaults('direction', 'in')->name('cash.in');
     Route::get('/penerimaan/{transaction}/print', [CashTransactionController::class, 'print'])->defaults('direction', 'in')->name('cash.in.print');

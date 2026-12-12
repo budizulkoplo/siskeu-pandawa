@@ -10,14 +10,27 @@ use App\Models\Purchase;
 use App\Models\Sale;
 use App\Models\AccountPayable;
 use App\Models\AccountReceivable;
+use App\Models\ItemStock;
+use App\Models\Location;
 use Illuminate\Http\Request;
 
 class ReportController extends Controller
 {
     public function stock(Request $request)
     {
-        $items = Item::with(['category', 'stocks.location'])->orderBy('name')->get();
-        return view('laporan.stock', compact('items'));
+        $locations = Location::where('is_active', true)->orderBy('name')->get();
+        $requestedLocationId = $request->integer('location_id');
+        $defaultLocation = $locations->firstWhere('code', 'UTAMA') ?? $locations->first();
+        $locationId = $requestedLocationId && $locations->contains('id', $requestedLocationId)
+            ? $requestedLocationId
+            : $defaultLocation?->id;
+        $items = Item::with('category')->orderBy('name')->get();
+        $stocks = $locationId
+            ? ItemStock::where('location_id', $locationId)->pluck('quantity', 'item_id')
+            : collect();
+        $hasAvailableStock = $stocks->contains(fn ($quantity) => (float) $quantity > 0);
+
+        return view('laporan.stock', compact('items', 'locations', 'locationId', 'stocks', 'hasAvailableStock'));
     }
 
     public function movements(Request $request)

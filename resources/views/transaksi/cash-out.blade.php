@@ -172,6 +172,10 @@
                                     <label class="form-label" for="transactionName">Nama Transaksi *</label>
                                     <input type="text" class="form-control form-control-sm" name="transaction_name" id="transactionName" value="{{ old('transaction_name', $editing ? $editingTransaction->transaction_name : '') }}" maxlength="255" placeholder="Contoh: Pembayaran listrik kantor" @unless($incoming) required @endunless>
                                 </div>
+                                <div class="col-md-4">
+                                    <label class="form-label" for="financialAccountId">Rekening / Kas</label>
+                                    <select class="form-select form-select-sm" name="financial_account_id" id="financialAccountId"><option value="">-- Pilih Rekening --</option>@foreach($accounts as $account)<option value="{{ $account->id }}" @selected((string) old('financial_account_id') === (string) $account->id)>{{ $account->name }}</option>@endforeach</select>
+                                </div>
                             </div>
                             @unless($incoming)
                                 <div class="row g-3 mt-1">

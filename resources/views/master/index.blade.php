@@ -10,6 +10,9 @@
         'barang' => 'Barang',
         'supplier' => 'Supplier',
         'customer' => 'Customer',
+        'doctor' => 'Dokter',
+        'pegawai' => 'Pegawai',
+        'rekening' => 'Rekening',
         'erp' => 'ERP Master',
     ];
     $label = $labels[$type];
@@ -85,10 +88,18 @@
                                     @elseif($type === 'kategori')
                                         <th>Kode</th><th>Nama Kategori</th><th>Deskripsi</th><th>Status</th>
                                     @elseif($type === 'lokasi')
-                                        <th>Kode</th><th>Nama Lokasi</th><th>Alamat</th><th>Status</th>
+                                        <th>Kode</th><th>Nama Lokasi</th><th>Rumah Sakit/Klinik</th><th>Alamat</th><th>Status</th>
                                     @elseif($type === 'barang')
-                                        <th>Kode</th><th>Nama Barang</th><th>Kategori</th><th>Satuan</th><th>Harga Beli</th><th>Harga Jual</th><th>Status</th>
-                                    @elseif(in_array($type, ['supplier', 'customer']))
+                                        <th>Kode</th><th>Nama Barang</th><th>Kategori</th><th>Satuan</th><th>Harga Beli</th><th>Harga Jual 1</th><th>Harga Jual 2</th><th>Status</th>
+                                    @elseif($type === 'customer')
+                                        <th>Kode</th><th>Nama Customer</th><th>Kategori</th><th>PIC</th><th>Lokasi Stok</th><th>Status</th>
+                                    @elseif($type === 'doctor')
+                                        <th>Kode</th><th>Nama Dokter</th><th>Rumah Sakit/Klinik</th><th>Spesialis</th><th>Fee</th><th>Status</th>
+                                    @elseif($type === 'pegawai')
+                                        <th>NIP</th><th>Nama Pegawai</th><th>Jabatan</th><th>Telepon</th><th>Status</th>
+                                    @elseif($type === 'rekening')
+                                        <th>Kode</th><th>Nama Rekening</th><th>Bank</th><th>No. Rekening</th><th>Saldo Awal</th><th>Saldo</th><th>Status</th>
+                                    @elseif($type === 'supplier')
                                         <th>Kode</th><th>Nama {{ $label }}</th><th>Telepon</th><th>Email</th><th>Status</th>
                                     @elseif($type === 'erp')
                                         <th>Kode</th><th>Nama Transaksi</th><th>Arah</th><th>COA</th><th>Status</th>
@@ -117,6 +128,7 @@
                                         @elseif($type === 'lokasi')
                                             <td>{{ $row->code }}</td>
                                             <td>{{ $row->name }}</td>
+                                            <td>{{ $row->customer?->name ?: '-' }}</td>
                                             <td>{{ $row->address ?: '-' }}</td>
                                             <td><span class="badge {{ $row->is_active ? 'bg-success' : 'bg-secondary' }}">{{ $row->is_active ? 'Aktif' : 'Nonaktif' }}</span></td>
                                         @elseif($type === 'barang')
@@ -126,8 +138,37 @@
                                             <td>{{ $row->unit }}</td>
                                             <td class="text-end">Rp {{ number_format((float) $row->purchase_price, 0, ',', '.') }}</td>
                                             <td class="text-end">Rp {{ number_format((float) $row->sale_price, 0, ',', '.') }}</td>
+                                            <td class="text-end">Rp {{ number_format((float) $row->sale_price_2, 0, ',', '.') }}</td>
                                             <td><span class="badge {{ $row->is_active ? 'bg-success' : 'bg-secondary' }}">{{ $row->is_active ? 'Aktif' : 'Nonaktif' }}</span></td>
-                                        @elseif(in_array($type, ['supplier', 'customer']))
+                                        @elseif($type === 'customer')
+                                            <td>{{ $row->code }}</td>
+                                            <td>{{ $row->name }}</td>
+                                            <td>{{ ucwords(str_replace('_', ' ', $row->category)) }}</td>
+                                            <td>{{ $row->pic ?: '-' }}</td>
+                                            <td>{{ $row->location?->name ?: '-' }}</td>
+                                            <td><span class="badge {{ $row->status !== 'nonaktif' ? 'bg-success' : 'bg-secondary' }}">{{ ucfirst($row->status ?: 'aktif') }}</span></td>
+                                        @elseif($type === 'doctor')
+                                            <td>{{ $row->code ?: '-' }}</td>
+                                            <td>{{ $row->name }}</td>
+                                            <td>{{ $row->customer?->name ?: '-' }}</td>
+                                            <td>{{ $row->specialty ?: '-' }}</td>
+                                            <td>{{ number_format((float) $row->fee_percent, 2, ',', '.') }}%</td>
+                                            <td><span class="badge {{ $row->is_active ? 'bg-success' : 'bg-secondary' }}">{{ $row->is_active ? 'Aktif' : 'Nonaktif' }}</span></td>
+                                        @elseif($type === 'pegawai')
+                                            <td>{{ $row->employee_no }}</td>
+                                            <td>{{ $row->name }}</td>
+                                            <td>{{ $row->position ?: '-' }}</td>
+                                            <td>{{ $row->phone ?: '-' }}</td>
+                                            <td><span class="badge {{ $row->status !== 'nonaktif' ? 'bg-success' : 'bg-secondary' }}">{{ ucfirst($row->status ?: 'aktif') }}</span></td>
+                                        @elseif($type === 'rekening')
+                                            <td>{{ $row->code }}</td>
+                                            <td>{{ $row->name }}</td>
+                                            <td>{{ $row->bank_name ?: '-' }}</td>
+                                            <td>{{ $row->account_number ?: '-' }}</td>
+                                            <td class="text-end">Rp {{ number_format((float) $row->opening_balance, 0, ',', '.') }}</td>
+                                            <td class="text-end">Rp {{ number_format((float) $row->current_balance, 0, ',', '.') }}</td>
+                                            <td><span class="badge {{ $row->is_active ? 'bg-success' : 'bg-secondary' }}">{{ $row->is_active ? 'Aktif' : 'Nonaktif' }}</span></td>
+                                        @elseif($type === 'supplier')
                                             <td>{{ $row->code }}</td>
                                             <td>{{ $row->name }}</td>
                                             <td>{{ $row->phone ?: '-' }}</td>
@@ -193,6 +234,7 @@
                         @elseif($type === 'lokasi')
                             <div class="col-md-6"><label class="form-label">Kode <span class="text-danger">*</span></label><input name="code" class="form-control form-control-sm" required maxlength="50"></div>
                             <div class="col-md-6"><label class="form-label">Nama Lokasi <span class="text-danger">*</span></label><input name="name" class="form-control form-control-sm" required maxlength="150"></div>
+                            <div class="col-12"><label class="form-label">Gudang untuk Rumah Sakit/Klinik</label><select name="customer_id" class="form-select form-select-sm"><option value="">-- Gudang umum / belum terkait --</option>@foreach($data['customers'] as $customer)<option value="{{ $customer->id }}">{{ $customer->name }}{{ $customer->location ? ' — terhubung ke '.$customer->location->name : '' }}</option>@endforeach</select><small class="text-muted">Satu customer hanya dapat terhubung ke satu lokasi gudang aktif.</small></div>
                             <div class="col-12"><label class="form-label">Alamat</label><textarea name="address" class="form-control form-control-sm" rows="2"></textarea></div>
                             <div class="col-md-6"><label class="form-label">Status</label><select name="is_active" class="form-select form-select-sm"><option value="1">Aktif</option><option value="0">Nonaktif</option></select></div>
                         @elseif($type === 'barang')
@@ -204,10 +246,11 @@
                             <div class="col-md-4"><label class="form-label">Stok Minimum</label><input name="minimum_stock" type="number" step=".001" min="0" class="form-control form-control-sm" value="0"></div>
                             <div class="col-md-4"><label class="form-label">Status</label><select name="is_active" class="form-select form-select-sm"><option value="1">Aktif</option><option value="0">Nonaktif</option></select></div>
                             <div class="col-md-6"><label class="form-label">Harga Beli</label><input name="purchase_price" type="number" min="0" class="form-control form-control-sm" value="0"></div>
-                            <div class="col-md-6"><label class="form-label">Harga Jual</label><input name="sale_price" type="number" min="0" class="form-control form-control-sm" value="0"></div>
-                        @elseif(in_array($type, ['supplier', 'customer']))
-                            <div class="col-md-6"><label class="form-label">Kode <span class="text-danger">*</span></label><input name="code" class="form-control form-control-sm" required maxlength="50"></div>
-                            <div class="col-md-6"><label class="form-label">Nama {{ $label }} <span class="text-danger">*</span></label><input name="name" class="form-control form-control-sm" required maxlength="150"></div>
+                            <div class="col-md-6"><label class="form-label">Harga Jual 1</label><input name="sale_price" type="number" min="0" class="form-control form-control-sm" value="0"></div>
+                            <div class="col-md-6"><label class="form-label">Harga Jual 2</label><input name="sale_price_2" type="number" min="0" class="form-control form-control-sm" value="0"></div>
+                        @elseif($type === 'customer')
+                            <div class="col-md-3"><label class="form-label">Kategori <span class="text-danger">*</span></label><select name="category" class="form-select form-select-sm" required><option value="rumah_sakit">Rumah Sakit</option><option value="klinik">Klinik</option><option value="pt">PT</option><option value="cv">CV</option><option value="perorangan">Perorangan</option></select></div>
+                            <div class="col-md-9"><label class="form-label">Nama Customer <span class="text-danger">*</span></label><input name="name" class="form-control form-control-sm" required maxlength="150"></div>
                             <div class="col-12"><label class="form-label">Alamat</label><textarea name="address" class="form-control form-control-sm" rows="2"></textarea></div>
                             <div class="col-md-4"><label class="form-label">Telepon</label><input name="phone" class="form-control form-control-sm"></div>
                             <div class="col-md-4"><label class="form-label">Email</label><input name="email" type="email" class="form-control form-control-sm"></div>
@@ -215,6 +258,39 @@
                             <div class="col-md-6"><label class="form-label">NPWP</label><input name="npwp" class="form-control form-control-sm"></div>
                             <div class="col-md-6"><label class="form-label">Status</label><select name="status" class="form-select form-select-sm"><option value="aktif">Aktif</option><option value="nonaktif">Nonaktif</option></select></div>
                             <div class="col-12"><label class="form-label">Catatan</label><textarea name="notes" class="form-control form-control-sm" rows="2"></textarea></div>
+                        @elseif($type === 'supplier')
+                            <div class="col-md-6"><label class="form-label">Kode <span class="text-danger">*</span></label><input name="code" class="form-control form-control-sm" required maxlength="50"></div>
+                            <div class="col-md-6"><label class="form-label">Nama Supplier <span class="text-danger">*</span></label><input name="name" class="form-control form-control-sm" required maxlength="150"></div>
+                            <div class="col-12"><label class="form-label">Alamat</label><textarea name="address" class="form-control form-control-sm" rows="2"></textarea></div>
+                            <div class="col-md-4"><label class="form-label">Telepon</label><input name="phone" class="form-control form-control-sm"></div>
+                            <div class="col-md-4"><label class="form-label">Email</label><input name="email" type="email" class="form-control form-control-sm"></div>
+                            <div class="col-md-4"><label class="form-label">PIC</label><input name="pic" class="form-control form-control-sm"></div>
+                            <div class="col-md-6"><label class="form-label">NPWP</label><input name="npwp" class="form-control form-control-sm"></div>
+                            <div class="col-md-6"><label class="form-label">Status</label><select name="status" class="form-select form-select-sm"><option value="aktif">Aktif</option><option value="nonaktif">Nonaktif</option></select></div>
+                        @elseif($type === 'doctor')
+                            <div class="col-md-6"><label class="form-label">Rumah Sakit/Klinik <span class="text-danger">*</span></label><select name="customer_id" class="form-select form-select-sm" required><option value="">-- Pilih Customer --</option>@foreach($data['customers'] as $customer)<option value="{{ $customer->id }}">{{ $customer->name }}</option>@endforeach</select></div>
+                            <div class="col-md-6"><label class="form-label">Fee % <span class="text-danger">*</span></label><input name="fee_percent" type="number" min="0" max="100" step=".001" class="form-control form-control-sm" value="0" required></div>
+                            <div class="col-md-6"><label class="form-label">Nama Dokter <span class="text-danger">*</span></label><input name="name" class="form-control form-control-sm" required></div>
+                            <div class="col-md-6"><label class="form-label">Spesialis</label><input name="specialty" class="form-control form-control-sm"></div>
+                            <div class="col-md-6"><label class="form-label">Telepon</label><input name="phone" class="form-control form-control-sm"></div>
+                            <div class="col-md-6"><label class="form-label">Email</label><input name="email" type="email" class="form-control form-control-sm"></div>
+                            <div class="col-md-6"><label class="form-label">Status</label><select name="is_active" class="form-select form-select-sm"><option value="1">Aktif</option><option value="0">Nonaktif</option></select></div>
+                        @elseif($type === 'pegawai')
+                            <div class="col-md-4"><label class="form-label">NIP <span class="text-danger">*</span></label><input name="employee_no" class="form-control form-control-sm" required></div>
+                            <div class="col-md-5"><label class="form-label">Nama Pegawai <span class="text-danger">*</span></label><input name="name" class="form-control form-control-sm" required></div>
+                            <div class="col-md-3"><label class="form-label">Status</label><select name="status" class="form-select form-select-sm"><option value="aktif">Aktif</option><option value="nonaktif">Nonaktif</option></select></div>
+                            <div class="col-md-6"><label class="form-label">Jabatan</label><input name="position" class="form-control form-control-sm"></div>
+                            <div class="col-md-6"><label class="form-label">Telepon</label><input name="phone" class="form-control form-control-sm"></div>
+                            <div class="col-md-6"><label class="form-label">Email</label><input name="email" type="email" class="form-control form-control-sm"></div>
+                            <div class="col-md-6"><label class="form-label">Alamat</label><input name="address" class="form-control form-control-sm"></div>
+                        @elseif($type === 'rekening')
+                            <div class="col-md-4"><label class="form-label">Kode <span class="text-danger">*</span></label><input name="code" class="form-control form-control-sm" required></div>
+                            <div class="col-md-8"><label class="form-label">Nama Rekening <span class="text-danger">*</span></label><input name="name" class="form-control form-control-sm" required></div>
+                            <div class="col-md-4"><label class="form-label">Bank</label><input name="bank_name" class="form-control form-control-sm"></div>
+                            <div class="col-md-4"><label class="form-label">Nomor Rekening</label><input name="account_number" class="form-control form-control-sm"></div>
+                            <div class="col-md-4"><label class="form-label">COA</label><select name="coa_id" class="form-select form-select-sm"><option value="">-- Pilih COA --</option>@foreach($data['coas'] as $coa)<option value="{{ $coa->id }}">{{ $coa->code }} - {{ $coa->name }}</option>@endforeach</select></div>
+                            <div class="col-md-4"><label class="form-label">Saldo Awal</label><input name="opening_balance" type="number" step=".01" class="form-control form-control-sm" value="0"></div>
+                            <div class="col-md-4"><label class="form-label">Status</label><select name="is_active" class="form-select form-select-sm"><option value="1">Aktif</option><option value="0">Nonaktif</option></select></div>
                         @elseif($type === 'erp')
                             <div class="col-md-6"><label class="form-label">Kode <span class="text-danger">*</span></label><input name="code" class="form-control form-control-sm" required maxlength="50"></div>
                             <div class="col-md-6"><label class="form-label">Nama Transaksi <span class="text-danger">*</span></label><input name="name" class="form-control form-control-sm" required maxlength="150"></div>
