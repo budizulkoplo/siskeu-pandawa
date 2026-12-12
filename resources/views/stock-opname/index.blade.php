@@ -23,8 +23,8 @@
                         <tr data-item-id="{{ $line->item_id }}">
                             <td>{{ $line->item->code }} - {{ $line->item->name }}</td>
                             <td>{{ $line->item->unit }}</td>
-                            <td class="text-end system">{{ number_format((float) $line->system_quantity, 3, ',', '.') }}</td>
-                            <td><input type="number" min="0" step=".001" class="form-control form-control-sm actual" value="{{ $line->actual_quantity }}" data-opname="{{ $active->id }}" {{ $active->status === 'closed' ? 'disabled' : '' }}></td>
+                            <td class="text-end system">{{ format_quantity($line->system_quantity) }}</td>
+                            <td><input type="number" min="0" step=".001" class="form-control form-control-sm actual" value="{{ $line->actual_quantity !== null ? format_quantity_input($line->actual_quantity) : '' }}" data-opname="{{ $active->id }}" {{ $active->status === 'closed' ? 'disabled' : '' }}></td>
                             <td class="text-end difference">-</td>
                         </tr>
                     @endforeach

@@ -25,8 +25,8 @@
                     <tr>
                         <td>{{ $item->code }} - {{ $item->name }}</td>
                         <td>{{ $item->unit }}</td>
-                        <td class="text-end">{{ number_format($available, 3, ',', '.') }}</td>
-                        <td><input type="hidden" name="items[{{ $loop->index }}][item_id]" value="{{ $item->id }}"><input type="number" name="items[{{ $loop->index }}][quantity]" class="form-control form-control-sm" min=".001" max="{{ $available }}" step=".001" value="{{ min(1, $available) }}" required></td>
+                        <td class="text-end">{{ format_quantity($available) }}</td>
+                        <td><input type="hidden" name="items[{{ $loop->index }}][item_id]" value="{{ $item->id }}"><input type="number" name="items[{{ $loop->index }}][quantity]" class="form-control form-control-sm" min=".001" max="{{ $available }}" step=".001" value="{{ format_quantity_input(min(1, $available)) }}" required></td>
                     </tr>
                 @endforeach
                 </tbody>

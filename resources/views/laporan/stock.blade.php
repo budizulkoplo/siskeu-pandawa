@@ -43,7 +43,7 @@
                             <td>{{ $item->code }}</td>
                             <td>{{ $item->name }}</td>
                             <td>{{ $item->category?->name ?: '-' }}</td>
-                            <td class="text-end fw-semibold">{{ number_format($quantity, 3, ',', '.') }}</td>
+                            <td class="text-end fw-semibold">{{ format_quantity($quantity) }}</td>
                             <td>{{ $item->unit }}</td>
                             <td>
                                 @if($quantity <= 5)

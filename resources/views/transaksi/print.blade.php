@@ -83,7 +83,7 @@
                         <td>{{ $no + 1 }}</td>
                         <td>{{ $detail->coa?->code }}{{ $detail->coa ? ' - '.$detail->coa->name : '' }}</td>
                         <td>{{ $detail->description }}</td>
-                        <td>{{ number_format((float) $detail->quantity, 3, ',', '.') }}</td>
+                        <td>{{ format_quantity($detail->quantity) }}</td>
                         <td class="num">Rp {{ number_format((float) $detail->unit_price, 2, ',', '.') }}</td>
                         <td class="num">Rp {{ number_format((float) $detail->subtotal, 2, ',', '.') }}</td>
                     </tr>
@@ -93,7 +93,7 @@
             @endif
         @else
             @foreach($transaction->details as $no => $detail)
-                <tr><td>{{ $no + 1 }}</td><td>{{ $detail->item?->name ?: '-' }}</td><td>{{ number_format($detail->quantity, 3, ',', '.') }} {{ $detail->item?->unit }}</td><td>{{ $detail->batch_no ?: '-' }}</td><td class="num">Rp {{ number_format($detail->price, 0, ',', '.') }}</td><td class="num">Rp {{ number_format($detail->total, 0, ',', '.') }}</td></tr>
+                <tr><td>{{ $no + 1 }}</td><td>{{ $detail->item?->name ?: '-' }}</td><td>{{ format_quantity($detail->quantity) }} {{ $detail->item?->unit }}</td><td>{{ $detail->batch_no ?: '-' }}</td><td class="num">Rp {{ number_format($detail->price, 0, ',', '.') }}</td><td class="num">Rp {{ number_format($detail->total, 0, ',', '.') }}</td></tr>
             @endforeach
         @endif
         <tr><td colspan="5" class="num">{{ $hasCashDetails ? 'SUBTOTAL' : 'Sub Total' }}</td><td class="num">Rp {{ number_format($subtotal, $cashMoneyDecimals, ',', '.') }}</td></tr>

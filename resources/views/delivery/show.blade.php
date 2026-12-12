@@ -48,7 +48,7 @@
                     <tr>
                         <td>{{ $no + 1 }}</td>
                         <td>{{ $item->description }}</td>
-                        <td>{{ number_format($item->quantity, 3, ',', '.') }}</td>
+                        <td>{{ format_quantity($item->quantity) }}</td>
                         <td>{{ $item->unit }}</td>
                     </tr>
                 @endforeach

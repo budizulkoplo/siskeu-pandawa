@@ -268,7 +268,7 @@
                                                         </select>
                                                     </td>
                                                     <td><input type="text" class="form-control form-control-sm detail-description" name="details[{{ $index }}][description]" value="{{ $detail['description'] ?? '' }}" maxlength="255" placeholder="Keterangan detail pengeluaran" required></td>
-                                                    <td><input type="number" class="form-control form-control-sm text-end detail-quantity" name="details[{{ $index }}][quantity]" value="{{ $detail['quantity'] ?? '1' }}" min="0.001" step="0.001" required></td>
+                                                    <td><input type="number" class="form-control form-control-sm text-end detail-quantity" name="details[{{ $index }}][quantity]" value="{{ format_quantity_input($detail['quantity'] ?? '1') }}" min="0.001" step="0.001" required></td>
                                                     <td><input type="number" class="form-control form-control-sm text-end detail-unit-price" name="details[{{ $index }}][unit_price]" value="{{ $detail['unit_price'] ?? '' }}" min="0.01" step="0.01" placeholder="0" required></td>
                                                     <td><input type="text" class="form-control form-control-sm text-end detail-subtotal" value="Rp 0" readonly></td>
                                                     <td class="text-center"><button class="btn btn-sm btn-outline-danger btn-hapus-detail" type="button" title="Hapus detail"><i class="bi bi-trash"></i></button></td>

@@ -33,7 +33,12 @@
         <thead><tr>@foreach($headers as $header)<th>{{ $header }}</th>@endforeach</tr></thead>
         <tbody>
             @forelse($rows as $row)
-                <tr>@foreach($row as $cell)<td class="{{ is_numeric($cell) ? 'number' : '' }}">{{ is_numeric($cell) ? number_format($cell, 2, ',', '.') : $cell }}</td>@endforeach</tr>
+                <tr>
+                    @foreach($row as $index => $cell)
+                        @php($isQuantity = in_array(strtolower(trim($headers[$index] ?? '')), ['qty', 'saldo', 'stok'], true))
+                        <td class="{{ is_numeric($cell) ? 'number' : '' }}">{{ is_numeric($cell) ? ($isQuantity ? format_quantity($cell) : number_format($cell, 2, ',', '.')) : $cell }}</td>
+                    @endforeach
+                </tr>
             @empty
                 <tr><td colspan="{{ count($headers) }}">Tidak ada data.</td></tr>
             @endforelse

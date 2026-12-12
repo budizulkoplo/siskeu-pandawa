@@ -167,4 +167,32 @@
         });
         })();
         $( document ).ready(function() {$('#bdy').addClass('sidebar')});
+        function initializeAppSelect2(scope) {
+            $(scope).find('select').addBack('select').each(function () {
+                const select = $(this);
+                if (select.data('select2') || select.is('.select2-coa, .select2-detail-coa, #modalNota #paymentMethod')) return;
+
+                const placeholder = select.find('option[value=""]').first().text().trim();
+                const modal = select.closest('.modal');
+                select.select2({
+                    theme: 'bootstrap-5',
+                    width: '100%',
+                    placeholder: placeholder || undefined,
+                    allowClear: Boolean(placeholder),
+                    dropdownParent: modal.length ? modal : $(document.body)
+                });
+            });
+        }
+        $(function () {
+            initializeAppSelect2(document);
+
+            const selectObserver = new MutationObserver(function (mutations) {
+                mutations.forEach(function (mutation) {
+                    mutation.addedNodes.forEach(function (node) {
+                        if (node.nodeType === Node.ELEMENT_NODE) initializeAppSelect2(node);
+                    });
+                });
+            });
+            selectObserver.observe(document.body, { childList: true, subtree: true });
+        });
     </script> <!--end::OverlayScrollbars Configure--> <!--end::Script-->

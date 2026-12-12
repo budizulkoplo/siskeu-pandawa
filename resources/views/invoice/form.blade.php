@@ -11,7 +11,7 @@
     <h3 class="mb-0">{{ $editing ? 'Edit Invoice '.$invoice->invoice_no : 'Form Invoice Baru' }}</h3>
     <a href="{{ route('invoices.index') }}" class="btn btn-secondary btn-sm">Kembali</a>
 </div>
-<form method="POST" action="{{ $editing ? route('invoices.update', $invoice) : route('invoices.store') }}" class="card card-outline card-primary">
+<form id="invoiceForm" method="POST" action="{{ $editing ? route('invoices.update', $invoice) : route('invoices.store') }}" class="card card-outline card-primary">
     @csrf
     @if($editing) @method('PUT') @endif
     <div class="card-body">
@@ -33,11 +33,11 @@
                         <td><select name="items[{{ $index }}][item_id]" class="form-select form-select-sm item-select" required><option value="">Pilih barang</option>@foreach($items as $item)<option value="{{ $item->id }}" data-name="{{ $item->name }}" data-unit="{{ $item->unit }}" data-price1="{{ $item->sale_price }}" data-price2="{{ $item->sale_price_2 }}" @selected((string) ($line['item_id'] ?? '') === (string) $item->id)>{{ $item->code }} - {{ $item->name }}</option>@endforeach</select><input name="items[{{ $index }}][description]" type="hidden" value="{{ $line['description'] ?? '' }}"></td>
                         <td><input name="items[{{ $index }}][batch_no]" class="form-control form-control-sm" placeholder="No. batch" value="{{ $line['batch_no'] ?? '' }}"></td>
                         <td><select class="form-select form-select-sm price-type"><option value="1">Harga Jual 1</option><option value="2">Harga Jual 2</option></select></td>
-                        <td><input name="items[{{ $index }}][quantity]" type="number" step=".001" min=".001" value="{{ $line['quantity'] ?? 1 }}" class="form-control form-control-sm" required></td>
+                        <td><input name="items[{{ $index }}][quantity]" type="number" inputmode="decimal" step=".001" min=".001" value="{{ format_quantity_input($line['quantity'] ?? 1) }}" class="form-control form-control-sm" required></td>
                         <td><input name="items[{{ $index }}][unit]" class="form-control form-control-sm" value="{{ $line['unit'] ?? 'pcs' }}"></td>
-                        <td><input name="items[{{ $index }}][unit_price]" type="number" step=".01" min="0" value="{{ $line['unit_price'] ?? 0 }}" class="form-control form-control-sm" required></td>
-                        <td><input name="items[{{ $index }}][discount]" type="number" step=".01" min="0" value="{{ $line['discount'] ?? 0 }}" class="form-control form-control-sm"></td>
-                        <td><input name="items[{{ $index }}][tax]" type="number" step=".01" min="0" value="{{ $line['tax'] ?? 0 }}" class="form-control form-control-sm"></td>
+                        <td><input name="items[{{ $index }}][unit_price]" type="number" inputmode="decimal" step=".01" min="0" value="{{ $line['unit_price'] ?? 0 }}" class="form-control form-control-sm" required></td>
+                        <td><input name="items[{{ $index }}][discount]" type="number" inputmode="decimal" step=".01" min="0" value="{{ $line['discount'] ?? 0 }}" class="form-control form-control-sm"></td>
+                        <td><input name="items[{{ $index }}][tax]" type="number" inputmode="decimal" step=".01" min="0" value="{{ $line['tax'] ?? 0 }}" class="form-control form-control-sm"></td>
                         <td><button type="button" class="btn btn-sm btn-outline-danger remove-line" @disabled(count($formLines) < 2)>×</button></td>
                     </tr>
                     @endforeach
@@ -46,8 +46,8 @@
         </div>
         <button type="button" class="btn btn-sm btn-outline-primary" id="addInvoiceLine">Tambah Baris</button>
         <div class="row g-3 mt-3">
-            <div class="col-md-3"><label class="form-label">Diskon Invoice</label><input name="discount" type="number" step=".01" min="0" value="{{ old('discount', $editing ? $invoice->discount : 0) }}" class="form-control form-control-sm"></div>
-            <div class="col-md-3"><label class="form-label">Pajak / PPN</label><input name="tax" type="number" step=".01" min="0" value="{{ old('tax', $editing ? $invoice->tax : 0) }}" class="form-control form-control-sm"></div>
+            <div class="col-md-3"><label class="form-label">Diskon Invoice</label><input name="discount" type="number" inputmode="decimal" step=".01" min="0" value="{{ old('discount', $editing ? $invoice->discount : 0) }}" class="form-control form-control-sm"></div>
+            <div class="col-md-3"><label class="form-label">Pajak / PPN</label><input name="tax" type="number" inputmode="decimal" step=".01" min="0" value="{{ old('tax', $editing ? $invoice->tax : 0) }}" class="form-control form-control-sm"></div>
             <div class="col-md-6"><label class="form-label">Catatan</label><input name="notes" class="form-control form-control-sm" value="{{ old('notes', $editing ? $invoice->notes : '') }}"></div>
         </div>
         <div class="row justify-content-end mt-3">
@@ -76,22 +76,21 @@ methodSelect.addEventListener('change',updatePaymentFields);updatePaymentFields(
 const customerSelect=document.getElementById('customerId'),doctorSelect=document.getElementById('doctorId');
 function filterDoctors(){
  const customerId=customerSelect.value;
- [...doctorSelect.options].forEach(option=>{option.hidden=!!option.value&&(!customerId||option.dataset.customer!==customerId)});
+ [...doctorSelect.options].forEach(option=>{option.hidden=!!option.value&&(!customerId||option.dataset.customer!==customerId);option.disabled=option.hidden});
  if(doctorSelect.selectedOptions[0]?.hidden)doctorSelect.value='';
+ $(doctorSelect).trigger('change');
 }
 customerSelect.addEventListener('change',filterDoctors);filterDoctors();
 document.getElementById('addInvoiceLine').onclick=()=>{
- const row=document.createElement('tr');row.innerHTML=`<td class="line-no text-center"></td><td><select name="items[${invoiceLine}][item_id]" class="form-select form-select-sm item-select" required>${itemOptions}</select><input name="items[${invoiceLine}][description]" type="hidden"></td><td><input name="items[${invoiceLine}][batch_no]" class="form-control form-control-sm" placeholder="No. batch"></td><td><select class="form-select form-select-sm price-type"><option value="1">Harga Jual 1</option><option value="2">Harga Jual 2</option></select></td><td><input name="items[${invoiceLine}][quantity]" type="number" step=".001" min=".001" value="1" class="form-control form-control-sm" required></td><td><input name="items[${invoiceLine}][unit]" class="form-control form-control-sm" value="pcs"></td><td><input name="items[${invoiceLine}][unit_price]" type="number" step=".01" min="0" value="0" class="form-control form-control-sm" required></td><td><input name="items[${invoiceLine}][discount]" type="number" step=".01" min="0" value="0" class="form-control form-control-sm"></td><td><input name="items[${invoiceLine}][tax]" type="number" step=".01" min="0" value="0" class="form-control form-control-sm"></td><td><button type="button" class="btn btn-sm btn-danger remove">×</button></td>`;
+ const row=document.createElement('tr');row.innerHTML=`<td class="line-no text-center"></td><td><select name="items[${invoiceLine}][item_id]" class="form-select form-select-sm item-select" required>${itemOptions}</select><input name="items[${invoiceLine}][description]" type="hidden"></td><td><input name="items[${invoiceLine}][batch_no]" class="form-control form-control-sm" placeholder="No. batch"></td><td><select class="form-select form-select-sm price-type"><option value="1">Harga Jual 1</option><option value="2">Harga Jual 2</option></select></td><td><input name="items[${invoiceLine}][quantity]" type="number" inputmode="decimal" step=".001" min=".001" value="1" class="form-control form-control-sm" required></td><td><input name="items[${invoiceLine}][unit]" class="form-control form-control-sm" value="pcs"></td><td><input name="items[${invoiceLine}][unit_price]" type="number" inputmode="decimal" step=".01" min="0" value="0" class="form-control form-control-sm" required></td><td><input name="items[${invoiceLine}][discount]" type="number" inputmode="decimal" step=".01" min="0" value="0" class="form-control form-control-sm"></td><td><input name="items[${invoiceLine}][tax]" type="number" inputmode="decimal" step=".01" min="0" value="0" class="form-control form-control-sm"></td><td><button type="button" class="btn btn-sm btn-danger remove">×</button></td>`;
  document.querySelector('#invoiceLines tbody').append(row);row.querySelector('.remove').onclick=()=>{row.remove();renumberLines();calculateInvoice();};invoiceLine++;renumberLines();calculateInvoice();
 };
 document.querySelectorAll('.remove-line').forEach(button=>button.addEventListener('click',()=>{if(document.querySelectorAll('#invoiceLines tbody tr').length>1){button.closest('tr').remove();renumberLines();calculateInvoice()}}));
-document.addEventListener('change',e=>{
- if(e.target.matches('.item-select,.price-type')){
-  const row=e.target.closest('tr'),select=row.querySelector('.item-select'),option=select.selectedOptions[0];
-  if(e.target.matches('.item-select')&&option){row.querySelector('input[name$="[description]"]').value=option.dataset.name||'';row.querySelector('input[name$="[unit]"]').value=option.dataset.unit||'pcs'}
-  if(option&&e.target.matches('.item-select,.price-type')){const type=row.querySelector('.price-type').value;row.querySelector('input[name$="[unit_price]"]').value=type==='2'?option.dataset.price2||0:option.dataset.price1||0}
-  calculateInvoice();
- }
+$(document).on('change', '#invoiceLines .item-select, #invoiceLines .price-type', function(){
+ const row=this.closest('tr'),select=row.querySelector('.item-select'),option=select.selectedOptions[0];
+ if(this.matches('.item-select')&&option){row.querySelector('input[name$="[description]"]').value=option.dataset.name||'';row.querySelector('input[name$="[unit]"]').value=option.dataset.unit||'pcs'}
+ if(option){const type=row.querySelector('.price-type').value;row.querySelector('input[name$="[unit_price]"]').value=type==='2'?option.dataset.price2||0:option.dataset.price1||0}
+ calculateInvoice();
 });
 function renumberLines(){document.querySelectorAll('#invoiceLines tbody tr').forEach((row,index)=>row.querySelector('.line-no').textContent=index+1)}
 function formatRupiah(value){return 'Rp '+(Number(value)||0).toLocaleString('id-ID',{maximumFractionDigits:2})}
@@ -115,6 +114,22 @@ document.addEventListener('input',e=>{if(e.target.closest('#invoiceLines')||e.ta
 document.querySelectorAll('#invoiceLines tbody .item-select').forEach(select=>{
  const option=select.selectedOptions[0],row=select.closest('tr');
  if(option&&option.value){row.querySelector('input[name$="[description]"]').value=option.dataset.name||''}
+});
+const invoiceForm=document.getElementById('invoiceForm');
+invoiceForm.addEventListener('focusin',event=>{
+ const input=event.target;
+ if(input.matches('input[type="number"]')){
+  input.dataset.selectOnFocusType=input.type;
+  input.type='text';
+  input.setSelectionRange(0,input.value.length);
+ }
+});
+invoiceForm.addEventListener('focusout',event=>{
+ const input=event.target;
+ if(input.dataset.selectOnFocusType){
+  input.type=input.dataset.selectOnFocusType;
+  delete input.dataset.selectOnFocusType;
+ }
 });
 calculateInvoice();
 </script>
