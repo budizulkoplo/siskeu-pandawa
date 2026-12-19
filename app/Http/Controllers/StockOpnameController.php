@@ -19,18 +19,15 @@ class StockOpnameController extends Controller
         $month = (int) $request->input('month', now()->month);
         $year = (int) $request->input('year', now()->year);
         abort_unless($month >= 1 && $month <= 12 && $year >= 2000 && $year <= 2100, 404);
-        $locationId = $request->integer('location_id') ?: null;
         $opnames = StockOpname::with('location')
             ->whereYear('opname_date', $year)
             ->whereMonth('opname_date', $month)
             ->orderBy('location_id')
             ->get();
-        $active = $locationId ? $opnames->firstWhere('location_id', $locationId) : null;
-        if ($active) $active->load(['items' => fn ($query) => $query->with('item')->orderBy('item_id')]);
         $existingLocationIds = $opnames->pluck('location_id')->all();
         $availableLocations = $locations->whereNotIn('id', $existingLocationIds);
 
-        return view('stock-opname.index', compact('locations', 'availableLocations', 'opnames', 'active', 'month', 'year', 'locationId'));
+        return view('stock-opname.index', compact('availableLocations', 'opnames', 'month', 'year'));
     }
 
     public function store(Request $request)
@@ -79,11 +76,13 @@ class StockOpnameController extends Controller
             return $opname;
         });
 
-        return redirect()->route('stock-opname.index', [
-            'month' => $opname->opname_date->month,
-            'year' => $opname->opname_date->year,
-            'location_id' => $opname->location_id,
-        ])->with('success', 'Stok opname gudang untuk periode tersebut siap diinput.');
+        return redirect()->route('stock-opname.show', $opname)->with('success', 'Stok opname gudang untuk periode tersebut siap diinput.');
+    }
+
+    public function show(StockOpname $stockOpname)
+    {
+        $stockOpname->load(['location', 'items' => fn ($query) => $query->with('item')->orderBy('item_id')]);
+        return view('stock-opname.show', compact('stockOpname'));
     }
 
     public function updateActual(Request $request, StockOpname $stockOpname)
@@ -97,7 +96,7 @@ class StockOpnameController extends Controller
             ->where('item_id', $request->integer('item_id'))
             ->firstOrFail();
         $line->update(['actual_quantity' => $request->integer('actual_quantity')]);
-        return response()->json(['success' => true, 'saved_at' => now()->format('H:i:s')]);
+        return response()->json(['success' => true, 'message' => 'Berhasil update opname']);
     }
 
     public function close(StockOpname $stockOpname)

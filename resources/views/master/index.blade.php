@@ -49,7 +49,7 @@
                 </div>
             </div>
 
-            <div class="card-body {{ $type === 'barang' ? 'pt-1' : '' }}">
+            <div class="card-body {{ $type === 'barang' ? 'px-0 pt-1 pb-2' : '' }}">
                 @if($type === 'coa')
                     @php
                         $coaIds = $data['rows']->pluck('id')->map(fn ($id) => (int) $id)->all();
@@ -370,7 +370,10 @@
                     zeroRecords: 'Data tidak ditemukan',
                     paginate: { first: 'Awal', last: 'Akhir', next: '›', previous: '‹' }
                 },
-                columnDefs: [{ targets: -1, orderable: false, searchable: false, className: 'text-center' }]
+                columnDefs: [
+                    { targets: 0, className: 'dt-body-center dt-head-center' },
+                    { targets: -1, orderable: false, searchable: false, className: 'text-center' }
+                ]
             });
         @else
             const tree = document.getElementById('coaTree');
