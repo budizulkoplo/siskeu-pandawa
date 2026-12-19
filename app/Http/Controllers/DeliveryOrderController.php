@@ -178,4 +178,110 @@ class DeliveryOrderController extends Controller
             'setting' => Setting::first(),
         ]);
     }
+
+    private function ensureConsignment(DeliveryOrder $order): void
+    {
+        abort_unless($order->isConsignment(), 404);
+    }
+
+    public function editConsignment(DeliveryOrder $deliveryOrder)
+    {
+        $this->ensureConsignment($deliveryOrder);
+        abort_if($deliveryOrder->status === 'cancelled', 422, 'Konsinyasi yang sudah dibatalkan tidak dapat diedit.');
+
+        return view('delivery.consignment-form', [
+            'order' => $deliveryOrder->load('items'),
+            'items' => Item::where('is_active', true)->orderBy('name')->get(),
+        ]);
+    }
+
+    public function updateConsignment(Request $request, DeliveryOrder $deliveryOrder, AuditService $audit)
+    {
+        $this->ensureConsignment($deliveryOrder);
+        abort_if($deliveryOrder->status === 'cancelled', 422, 'Konsinyasi yang sudah dibatalkan tidak dapat diedit.');
+        $validated = $request->validate([
+            'delivery_date' => 'required|date',
+            'recipient_name' => 'nullable|string|max:150',
+            'shipping_address' => 'nullable|string|max:2000',
+            'notes' => 'nullable|string|max:2000',
+            'items' => 'required|array|min:1',
+            'items.*.item_id' => 'required|integer|distinct|exists:items,id',
+            'items.*.quantity' => 'required|numeric|min:0.001',
+            'items.*.batch' => 'nullable|string|max:100',
+            'items.*.notes' => 'nullable|string|max:2000',
+        ]);
+
+        $old = $deliveryOrder->load('items')->toArray();
+        DB::transaction(function () use ($validated, $deliveryOrder) {
+            $newTotals = collect($validated['items'])->groupBy('item_id')->map(fn ($lines) => $lines->sum(fn ($line) => (float) $line['quantity']));
+            $oldTotals = $deliveryOrder->items->whereNotNull('item_id')->groupBy('item_id')->map(fn ($lines) => $lines->sum(fn ($line) => (float) $line->quantity));
+            $allIds = $newTotals->keys()->merge($oldTotals->keys())->unique();
+            $itemMap = Item::whereIn('id', $allIds)->get()->keyBy('id');
+            $inventory = app(InventoryService::class);
+            foreach ($allIds as $itemId) {
+                $delta = (float) ($newTotals[$itemId] ?? 0) - (float) ($oldTotals[$itemId] ?? 0);
+                if (abs($delta) < 0.0005) continue;
+                $inventory->move([
+                    'item_id' => $itemId,
+                    'location_id' => $deliveryOrder->destination_location_id,
+                    'movement_type' => 'consignment_edit',
+                    'direction' => $delta > 0 ? 'in' : 'out',
+                    'quantity' => abs($delta),
+                    'unit_price' => 0,
+                    'reference_type' => DeliveryOrder::class,
+                    'reference_id' => $deliveryOrder->id,
+                    'reference_no' => $deliveryOrder->delivery_no,
+                    'notes' => 'Penyesuaian edit konsinyasi',
+                ]);
+            }
+            $deliveryOrder->update([
+                'delivery_date' => $validated['delivery_date'],
+                'recipient_name' => $validated['recipient_name'] ?? null,
+                'shipping_address' => $validated['shipping_address'] ?? null,
+                'notes' => $validated['notes'] ?? null,
+            ]);
+            $deliveryOrder->items()->delete();
+            foreach ($validated['items'] as $line) {
+                $item = $itemMap->get((int) $line['item_id']);
+                $deliveryOrder->items()->create([
+                    'item_id' => $item->id,
+                    'description' => $item->name,
+                    'quantity' => $line['quantity'],
+                    'unit' => $item->unit,
+                    'batch' => $line['batch'] ?? null,
+                    'notes' => $line['notes'] ?? null,
+                ]);
+            }
+        });
+
+        $audit->record($deliveryOrder, 'updated', $old, $deliveryOrder->fresh()->load('items')->toArray(), 'Konsinyasi diperbarui.');
+        return redirect()->route('delivery.show', $deliveryOrder)->with('success', 'Konsinyasi berhasil diperbarui.');
+    }
+
+    public function cancelConsignment(DeliveryOrder $deliveryOrder, AuditService $audit)
+    {
+        $this->ensureConsignment($deliveryOrder);
+        abort_if($deliveryOrder->status === 'cancelled', 422, 'Konsinyasi sudah dibatalkan.');
+        $old = $deliveryOrder->load('items')->toArray();
+        DB::transaction(function () use ($deliveryOrder) {
+            $inventory = app(InventoryService::class);
+            foreach ($deliveryOrder->items->whereNotNull('item_id')->groupBy('item_id') as $itemId => $lines) {
+                $inventory->move([
+                    'item_id' => $itemId,
+                    'location_id' => $deliveryOrder->destination_location_id,
+                    'movement_type' => 'consignment_cancel',
+                    'direction' => 'out',
+                    'quantity' => $lines->sum(fn ($line) => (float) $line->quantity),
+                    'unit_price' => 0,
+                    'reference_type' => DeliveryOrder::class,
+                    'reference_id' => $deliveryOrder->id,
+                    'reference_no' => $deliveryOrder->delivery_no,
+                    'notes' => 'Pembatalan konsinyasi',
+                ]);
+            }
+            $deliveryOrder->update(['status' => 'cancelled']);
+        });
+        $audit->record($deliveryOrder, 'cancelled', $old, $deliveryOrder->fresh()->load('items')->toArray(), 'Konsinyasi dibatalkan dan stok dibalik.');
+        return redirect()->route('delivery.show', $deliveryOrder)->with('success', 'Konsinyasi dibatalkan dan stok dikurangi kembali.');
+    }
 }

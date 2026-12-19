@@ -142,7 +142,7 @@ class DatabaseSeeder extends Seeder
             ['Invoice', 'invoices.index', 'bi bi-receipt'],
             ['Reimbursement', 'reimbursements.index', 'bi bi-cash-coin'],
             ['Stok', 'reports.stock', 'bi bi-boxes'],
-            ['Kirim Barang', 'delivery.index', 'bi bi-truck'],
+            ['Konsinyasi', 'delivery.index', 'bi bi-truck'],
             ['Stok Opname', 'stock-opname.index', 'bi bi-card-checklist'],
         ];
         $transactionMenuNames = array_column($transactionMenus, 0);

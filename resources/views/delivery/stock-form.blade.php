@@ -1,7 +1,7 @@
 @extends('layouts.app')
 @section('content')
 <div class="d-flex justify-content-between align-items-center mb-3">
-    <div><h2>Kirim Barang</h2><div class="text-muted">Gudang asal: {{ $source->name }}</div></div>
+    <div><h2>Buat Konsinyasi</h2><div class="text-muted">Gudang asal: {{ $source->name }}</div></div>
     <a class="btn btn-outline-secondary btn-sm" href="{{ route('reports.stock', ['location_id' => $source->id]) }}">Kembali ke Stok</a>
 </div>
 <form method="POST" action="{{ route('delivery.stock.store') }}" class="card card-outline card-primary">

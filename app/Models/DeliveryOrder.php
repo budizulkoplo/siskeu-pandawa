@@ -15,4 +15,14 @@ class DeliveryOrder extends Model
     public function sourceLocation() { return $this->belongsTo(Location::class, 'source_location_id'); }
     public function destinationLocation() { return $this->belongsTo(Location::class, 'destination_location_id'); }
     public function items() { return $this->hasMany(DeliveryOrderItem::class); }
+    public function isConsignment(): bool
+    {
+        return $this->invoice_id === null
+            && $this->source_location_id === null
+            && $this->destination_location_id !== null
+            && InventoryMovement::where('reference_type', self::class)
+                ->where('reference_id', $this->id)
+                ->where('movement_type', 'opening_balance')
+                ->exists();
+    }
 }

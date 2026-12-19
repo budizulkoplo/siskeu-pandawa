@@ -83,6 +83,9 @@ Route::middleware('auth')->group(function () {
         Route::post('/dari-stok', [DeliveryOrderController::class, 'storeFromStock'])->name('stock.store');
         Route::get('/from-invoice/{invoice}', [DeliveryOrderController::class, 'create'])->name('create');
         Route::post('/from-invoice/{invoice}', [DeliveryOrderController::class, 'store'])->name('store');
+        Route::get('/{deliveryOrder}/edit', [DeliveryOrderController::class, 'editConsignment'])->name('edit');
+        Route::put('/{deliveryOrder}/consignment', [DeliveryOrderController::class, 'updateConsignment'])->name('update');
+        Route::patch('/{deliveryOrder}/cancel', [DeliveryOrderController::class, 'cancelConsignment'])->name('cancel');
         Route::get('/{deliveryOrder}', [DeliveryOrderController::class, 'show'])->name('show');
     });
     Route::prefix('stok-opname')->name('stock-opname.')->group(function () {
