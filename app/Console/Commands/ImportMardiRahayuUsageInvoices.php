@@ -158,7 +158,7 @@ class ImportMardiRahayuUsageInvoices extends Command
                         'due_date' => null,
                         'customer_id' => $customer->id,
                         'patient_name' => $group['patient_name'],
-                        'is_bpjs' => $group['is_bpjs'],
+                        'guarantor' => $group['is_bpjs'] ? 'bpjs' : 'jasaraharja',
                         'doctor_id' => $doctors[$group['doctor_name']]->id,
                         'location_id' => $customer->location_id,
                         'financial_account_id' => null,

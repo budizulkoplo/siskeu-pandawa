@@ -96,7 +96,7 @@ class StockOpnameController extends Controller
             ->where('item_id', $request->integer('item_id'))
             ->firstOrFail();
         $line->update(['actual_quantity' => $request->integer('actual_quantity')]);
-        return response()->json(['success' => true, 'message' => 'Berhasil update opname']);
+        return response()->json(['success' => true, 'message' => 'Opname diinput']);
     }
 
     public function close(StockOpname $stockOpname)

@@ -38,13 +38,16 @@
 <div id="opname-toasts" class="opname-toasts" aria-live="polite" aria-atomic="true"></div>
 @endsection
 
-@section('scripts')
+@push('styles')
 <style>
     .opname-toasts{position:fixed;right:24px;bottom:24px;z-index:1090;display:flex;flex-direction:column-reverse;gap:8px;pointer-events:none}
     .opname-toast{min-width:280px;max-width:min(420px,calc(100vw - 32px));padding:12px 16px;border-radius:6px;color:#fff;box-shadow:0 4px 16px #0003;opacity:0;transform:translateY(8px);transition:all .18s ease}
     .opname-toast.show{opacity:1;transform:translateY(0)}
     .opname-toast.success{background:#198754}.opname-toast.error{background:#dc3545}
 </style>
+@endpush
+
+@push('scripts')
 <script>
 (() => {
     const inputs = [...document.querySelectorAll('.actual')];
@@ -92,8 +95,11 @@
             body: JSON.stringify({item_id: input.closest('tr').dataset.itemId, actual_quantity: value})
         }).then(response => {
             if (!response.ok) throw new Error('save failed');
+            return response.json();
+        }).then(result => {
+            if (!result.success) throw new Error('save failed');
             state.saved = value;
-            toastr.success('Berhasil update opname');
+            toastr.success(result.message || 'Opname diinput');
             return true;
         }).catch(() => {
             toastr.error('Gagal menyimpan opname. Silakan coba lagi.');
@@ -122,8 +128,9 @@
             event.preventDefault();
             event.stopPropagation();
             const next = inputs[index + 1];
-            if (next) next.focus();
-            else save(input);
+            save(input).then(saved => {
+                if (saved && next) next.focus();
+            });
         }, true);
     });
 
@@ -144,4 +151,4 @@
     });
 })();
 </script>
-@endsection
+@endpush

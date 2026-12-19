@@ -68,8 +68,8 @@
                         <td>{{ $invoice->customer->name }}</td>
                         <td>{{ $invoice->patient_name ?: '-' }}</td>
                         <td>
-                            <span class="badge text-bg-{{ $invoice->is_bpjs ? 'info' : 'secondary' }}">
-                                {{ $invoice->is_bpjs ? 'BPJS' : 'Non-BPJS' }}
+                            <span class="badge text-bg-{{ $invoice->guarantor === 'bpjs' ? 'info' : ($invoice->guarantor === 'jasaraharja' ? 'warning' : 'secondary') }}">
+                                {{ $invoice->guarantor_label }}
                             </span>
                         </td>
                         <td data-order="{{ $invoice->invoice_date->format('Y-m-d') }}">{{ $invoice->invoice_date->format('d/m/Y') }}</td>
