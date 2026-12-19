@@ -92,6 +92,8 @@ Route::middleware('auth')->group(function () {
     Route::prefix('stok-opname')->name('stock-opname.')->group(function () {
         Route::get('/', [StockOpnameController::class, 'index'])->name('index');
         Route::post('/', [StockOpnameController::class, 'store'])->name('store');
+        Route::get('/{stockOpname}/items/search', [StockOpnameController::class, 'searchItems'])->name('items.search');
+        Route::post('/{stockOpname}/items', [StockOpnameController::class, 'addItem'])->name('items.store');
         Route::get('/{stockOpname}', [StockOpnameController::class, 'show'])->name('show');
         Route::post('/{stockOpname}/actual', [StockOpnameController::class, 'updateActual'])->name('actual');
         Route::put('/{stockOpname}/close', [StockOpnameController::class, 'close'])->name('close');

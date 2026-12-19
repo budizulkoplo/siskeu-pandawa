@@ -16,21 +16,43 @@
 </div>
 
 <div class="card border-0 shadow-sm">
-    <div class="card-header bg-white py-3"><strong>{{ number_format($stockOpname->items->count(), 0, ',', '.') }} barang</strong><span class="text-muted ms-2">Jumlah aktual disimpan otomatis saat diketik.</span></div>
+    <div class="card-header bg-white py-3 d-flex flex-wrap justify-content-between align-items-center gap-3">
+        <div>
+            <strong>{{ number_format($stockOpname->items->count(), 0, ',', '.') }} barang</strong>
+            <span class="text-muted ms-2">Jumlah aktual disimpan otomatis saat diketik.</span>
+        </div>
+        @if($stockOpname->status !== 'closed')
+            <form method="POST" action="{{ route('stock-opname.items.store', $stockOpname) }}" id="manual-item-form" class="d-flex flex-wrap align-items-start gap-2">
+                @csrf
+                <input type="hidden" name="item_id" id="manual-item-id">
+                <div class="position-relative" style="width:min(100%, 360px)">
+                    <label class="visually-hidden" for="manual-item-search">Cari barang untuk ditambahkan</label>
+                    <input type="search" id="manual-item-search" class="form-control form-control-sm" placeholder="Cari kode atau nama barang..." autocomplete="off" data-search-url="{{ route('stock-opname.items.search', $stockOpname) }}">
+                    <div id="manual-item-results" class="list-group position-absolute top-100 start-0 w-100 shadow-sm d-none" style="max-height:260px;overflow-y:auto;z-index:1050" role="listbox"></div>
+                    <div id="manual-item-selection" class="form-text">Ketik minimal 2 karakter untuk mencari.</div>
+                </div>
+                <button type="submit" id="manual-item-submit" class="btn btn-sm btn-outline-primary" disabled>
+                    <i class="bi bi-plus-lg"></i> Tambah Barang
+                </button>
+            </form>
+        @endif
+    </div>
     <div class="table-responsive">
         <table class="table table-sm table-hover table-bordered align-middle mb-0">
             <thead class="table-light"><tr><th style="width:55px" class="text-center">No.</th><th>Barang</th><th style="width:110px">Satuan</th><th class="text-end" style="width:150px">Stok Sistem</th><th style="width:200px">Jumlah Aktual</th><th class="text-end" style="width:150px">Selisih</th></tr></thead>
             <tbody>
-            @foreach($stockOpname->items as $index => $line)
-                <tr data-item-id="{{ $line->item_id }}" data-system="{{ $line->system_quantity }}">
-                    <td class="text-center text-muted">{{ $index + 1 }}</td>
-                    <td>{{ $line->item?->code }} {{ $line->item?->name ?? 'Barang tidak tersedia' }}</td>
-                    <td>{{ $line->item?->unit ?? '-' }}</td>
-                    <td class="text-end">{{ format_quantity($line->system_quantity) }}</td>
-                    <td><input type="number" min="0" step="1" inputmode="numeric" class="form-control actual" value="{{ $line->actual_quantity !== null ? (int) $line->actual_quantity : '' }}" data-save-url="{{ route('stock-opname.actual', $stockOpname) }}" aria-label="Jumlah aktual {{ $line->item?->name }}" {{ $stockOpname->status === 'closed' ? 'disabled' : '' }}></td>
-                    <td class="text-end difference">-</td>
-                </tr>
-            @endforeach
+            @forelse($stockOpname->items as $index => $line)
+                    <tr data-item-id="{{ $line->item_id }}" data-system="{{ $line->system_quantity }}">
+                        <td class="text-center text-muted">{{ $index + 1 }}</td>
+                        <td>{{ $line->item?->code }} {{ $line->item?->name ?? 'Barang tidak tersedia' }} @if($line->is_manual)<span class="badge text-bg-info ms-1">Manual</span>@endif</td>
+                        <td>{{ $line->item?->unit ?? '-' }}</td>
+                        <td class="text-end">{{ format_quantity($line->system_quantity) }}</td>
+                        <td><input type="number" min="0" step="1" inputmode="numeric" class="form-control actual" value="{{ $line->actual_quantity !== null ? (int) $line->actual_quantity : '' }}" data-save-url="{{ route('stock-opname.actual', $stockOpname) }}" aria-label="Jumlah aktual {{ $line->item?->name }}" {{ $stockOpname->status === 'closed' ? 'disabled' : '' }}></td>
+                        <td class="text-end difference">-</td>
+                    </tr>
+            @empty
+                <tr><td colspan="6" class="text-center text-muted py-4">Belum ada barang dengan riwayat stok di gudang ini. Cari dan tambahkan barang secara manual jika diperlukan.</td></tr>
+            @endforelse
             </tbody>
         </table>
     </div>
@@ -54,6 +76,84 @@
     const states = new WeakMap();
     const pending = new Set();
     const toastContainer = document.getElementById('opname-toasts');
+    const manualItemForm = document.getElementById('manual-item-form');
+    const itemSearch = document.getElementById('manual-item-search');
+    if (manualItemForm && itemSearch) {
+        const itemId = document.getElementById('manual-item-id');
+        const itemResults = document.getElementById('manual-item-results');
+        const itemSelection = document.getElementById('manual-item-selection');
+        const itemSubmit = document.getElementById('manual-item-submit');
+        let searchTimer;
+        let searchController;
+
+        itemSearch.addEventListener('input', () => {
+            clearTimeout(searchTimer);
+            searchController?.abort();
+            itemId.value = '';
+            itemSubmit.disabled = true;
+            itemSelection.textContent = '';
+            const term = itemSearch.value.trim();
+            itemResults.replaceChildren();
+            itemResults.classList.add('d-none');
+            if (term.length < 2) {
+                itemSelection.textContent = 'Ketik minimal 2 karakter untuk mencari.';
+                return;
+            }
+
+            searchTimer = setTimeout(async () => {
+                searchController = new AbortController();
+                try {
+                    const response = await fetch(`${itemSearch.dataset.searchUrl}?q=${encodeURIComponent(term)}`, {
+                        headers: {Accept: 'application/json'},
+                        signal: searchController.signal
+                    });
+                    if (!response.ok) throw new Error('search failed');
+                    const data = await response.json();
+                    if (itemSearch.value.trim() !== term) return;
+                    if (data.items.length === 0) {
+                        const empty = document.createElement('div');
+                        empty.className = 'list-group-item text-muted';
+                        empty.textContent = 'Barang tidak ditemukan.';
+                        itemResults.appendChild(empty);
+                    } else {
+                        data.items.forEach(item => {
+                            const option = document.createElement('button');
+                            option.type = 'button';
+                            option.className = 'list-group-item list-group-item-action';
+                            option.textContent = `${item.code} - ${item.name} (${item.unit})`;
+                            option.addEventListener('click', () => {
+                                itemId.value = item.id;
+                                itemSearch.value = option.textContent;
+                                itemSelection.textContent = 'Barang dipilih. Klik Tambah Barang untuk memasukkannya ke opname.';
+                                itemSubmit.disabled = false;
+                                itemResults.classList.add('d-none');
+                            });
+                            itemResults.appendChild(option);
+                        });
+                    }
+                    itemResults.classList.remove('d-none');
+                } catch (error) {
+                    if (error.name === 'AbortError') return;
+                    itemSelection.textContent = 'Pencarian gagal. Silakan coba lagi.';
+                }
+            }, 250);
+        });
+
+        manualItemForm.addEventListener('submit', event => {
+            if (!itemId.value) {
+                event.preventDefault();
+                itemSelection.textContent = 'Pilih barang dari hasil pencarian terlebih dahulu.';
+                return;
+            }
+            itemSubmit.disabled = true;
+            itemSubmit.textContent = 'Menambahkan...';
+        });
+
+        document.addEventListener('click', event => {
+            if (!manualItemForm.contains(event.target)) itemResults.classList.add('d-none');
+        });
+    }
+
     const toastr = {
         options: {positionClass: 'toast-bottom-right'},
         show(type, message) {
@@ -107,7 +207,6 @@
         }).finally(() => {
             state.inFlight = null;
             pending.delete(promise);
-            if (input.value !== state.saved) save(input);
         });
         state.inFlight = promise;
         pending.add(promise);
@@ -115,6 +214,7 @@
     };
 
     inputs.forEach((input, index) => {
+        stateFor(input);
         updateDifference(input);
         input.addEventListener('input', () => {
             updateDifference(input);
