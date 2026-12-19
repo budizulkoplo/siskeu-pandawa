@@ -12,9 +12,11 @@
 <div class="d-flex justify-content-between align-items-center mb-3 no-print">
     <div><h2 class="mb-0">{{ $order->delivery_no }}</h2><div class="text-muted">{{ $order->isConsignment() ? 'Konsinyasi' : 'Surat Jalan' }}</div></div>
     <div class="d-flex gap-2">
-        @if($order->isConsignment() && $order->status !== 'cancelled')
+        @if($order->status !== 'cancelled')
             <a href="{{ route('delivery.edit', $order) }}" class="btn btn-outline-primary">Edit</a>
-            <form method="POST" action="{{ route('delivery.cancel', $order) }}" onsubmit="return confirm('Batalkan konsinyasi ini? Stok gudang tujuan akan dikurangi sebesar jumlah transaksi.');">@csrf @method('PATCH')<button class="btn btn-outline-danger">Batalkan</button></form>
+            @if($order->isConsignment())
+                <form method="POST" action="{{ route('delivery.cancel', $order) }}" onsubmit="return confirm('Batalkan konsinyasi ini? Stok gudang tujuan akan dikurangi sebesar jumlah transaksi.');">@csrf @method('PATCH')<button class="btn btn-outline-danger">Batalkan</button></form>
+            @endif
         @endif
         <button onclick="window.print()" class="btn btn-outline-secondary"><i class="bi bi-printer"></i> Cetak</button>
     </div>
@@ -76,4 +78,7 @@
         </div>
     </div>
 </div>
+@if($autoPrint)
+    <script>window.addEventListener('load', function () { window.print(); });</script>
+@endif
 @endsection

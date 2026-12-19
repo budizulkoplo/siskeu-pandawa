@@ -23,7 +23,7 @@ class InvoiceController extends Controller
     public function index(Request $request)
     {
         $query = Invoice::with(['customer', 'payments'])->latest('invoice_date')->when($request->filled('status'), fn ($q) => $q->where('status', $request->string('status')));
-        $invoices = $query->paginate(25);
+        $invoices = $query->get();
         $metrics = [
             'unpaid' => Invoice::whereIn('status', ['sent', 'unpaid', 'partially_paid'])->sum(DB::raw('grand_total - paid_total')),
             'overdue' => Invoice::where('due_date', '<', today())->whereColumn('paid_total', '<', 'grand_total')->sum(DB::raw('grand_total - paid_total')),

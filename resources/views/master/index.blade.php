@@ -49,7 +49,7 @@
                 </div>
             </div>
 
-            <div class="card-body">
+            <div class="card-body {{ $type === 'barang' ? 'pt-1' : '' }}">
                 @if($type === 'coa')
                     @php
                         $coaIds = $data['rows']->pluck('id')->map(fn ($id) => (int) $id)->all();
@@ -358,6 +358,8 @@
             $('#masterTable').DataTable({
                 responsive: true,
                 autoWidth: false,
+                pageLength: @json($type === 'barang' ? 50 : 10),
+                lengthMenu: [[10, 25, 50, 100], [10, 25, 50, 100]],
                 order: [[1, 'asc']],
                 language: {
                     emptyTable: 'Belum ada data {{ strtolower($label) }}',

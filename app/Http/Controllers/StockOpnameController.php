@@ -16,25 +16,43 @@ class StockOpnameController extends Controller
     public function index(Request $request)
     {
         $locations = Location::where('is_active', true)->orderBy('name')->get();
-        $locationId = $request->integer('location_id');
-        $opnames = StockOpname::with('location')->latest('opname_date')->paginate(25);
-        $active = $locationId ? StockOpname::with(['location', 'items.item'])->where('location_id', $locationId)->latest('opname_date')->first() : null;
+        $month = (int) $request->input('month', now()->month);
+        $year = (int) $request->input('year', now()->year);
+        abort_unless($month >= 1 && $month <= 12 && $year >= 2000 && $year <= 2100, 404);
+        $locationId = $request->integer('location_id') ?: null;
+        $opnames = StockOpname::with('location')
+            ->whereYear('opname_date', $year)
+            ->whereMonth('opname_date', $month)
+            ->orderBy('location_id')
+            ->get();
+        $active = $locationId ? $opnames->firstWhere('location_id', $locationId) : null;
+        if ($active) $active->load(['items' => fn ($query) => $query->with('item')->orderBy('item_id')]);
+        $existingLocationIds = $opnames->pluck('location_id')->all();
+        $availableLocations = $locations->whereNotIn('id', $existingLocationIds);
 
-        return view('stock-opname.index', compact('locations', 'opnames', 'active'));
+        return view('stock-opname.index', compact('locations', 'availableLocations', 'opnames', 'active', 'month', 'year', 'locationId'));
     }
 
     public function store(Request $request)
     {
-        $request->validate([
+        $validated = $request->validate([
             'location_id' => 'required|exists:locations,id',
-            'opname_date' => 'required|date',
+            'month' => 'required|integer|between:1,12',
+            'year' => 'required|integer|between:2000,2100',
         ]);
 
-        $opname = DB::transaction(function () use ($request) {
+        $opname = DB::transaction(function () use ($validated) {
+            $periodDate = sprintf('%04d-%02d-01', $validated['year'], $validated['month']);
+            $existing = StockOpname::where('location_id', $validated['location_id'])
+                ->whereYear('opname_date', $validated['year'])
+                ->whereMonth('opname_date', $validated['month'])
+                ->first();
+            if ($existing) return $existing;
+
             $opname = StockOpname::create([
                 'opname_no' => 'SO-' . now()->format('YmdHis'),
-                'location_id' => $request->integer('location_id'),
-                'opname_date' => $request->date('opname_date'),
+                'location_id' => $validated['location_id'],
+                'opname_date' => $periodDate,
                 'status' => 'draft',
                 'created_by' => auth()->id(),
             ]);
@@ -61,22 +79,25 @@ class StockOpnameController extends Controller
             return $opname;
         });
 
-        return redirect()->route('stock-opname.index', ['location_id' => $opname->location_id])->with('success', 'Stok opname berhasil dibuat.');
+        return redirect()->route('stock-opname.index', [
+            'month' => $opname->opname_date->month,
+            'year' => $opname->opname_date->year,
+            'location_id' => $opname->location_id,
+        ])->with('success', 'Stok opname gudang untuk periode tersebut siap diinput.');
     }
 
     public function updateActual(Request $request, StockOpname $stockOpname)
     {
         abort_if($stockOpname->status === 'closed', 403);
         $request->validate([
-            'items' => 'required|array',
-            'items.*.actual_quantity' => 'required|numeric|min:0',
+            'item_id' => 'required|integer',
+            'actual_quantity' => 'required|integer|min:0',
         ]);
-        foreach ($request->input('items') as $itemId => $row) {
-            StockOpnameItem::where('stock_opname_id', $stockOpname->id)
-                ->where('item_id', (int) $itemId)
-                ->update(['actual_quantity' => (float) $row['actual_quantity']]);
-        }
-        return response()->json(['success' => true]);
+        $line = StockOpnameItem::where('stock_opname_id', $stockOpname->id)
+            ->where('item_id', $request->integer('item_id'))
+            ->firstOrFail();
+        $line->update(['actual_quantity' => $request->integer('actual_quantity')]);
+        return response()->json(['success' => true, 'saved_at' => now()->format('H:i:s')]);
     }
 
     public function close(StockOpname $stockOpname)

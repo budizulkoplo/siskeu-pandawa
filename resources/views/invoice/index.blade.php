@@ -47,7 +47,7 @@
 
 <div class="card border-0 shadow-sm">
     <div class="table-responsive">
-        <table class="table table-hover align-middle mb-0" style="min-width: 1050px">
+        <table id="invoiceTable" class="table table-hover align-middle mb-0" style="min-width: 1050px">
             <thead class="table-light">
                 <tr>
                     <th>Nomor Invoice</th>
@@ -62,7 +62,7 @@
                 </tr>
             </thead>
             <tbody>
-                @forelse($invoices as $invoice)
+                @foreach($invoices as $invoice)
                     <tr>
                         <td class="fw-semibold">{{ $invoice->invoice_no }}</td>
                         <td>{{ $invoice->customer->name }}</td>
@@ -72,7 +72,7 @@
                                 {{ $invoice->is_bpjs ? 'BPJS' : 'Non-BPJS' }}
                             </span>
                         </td>
-                        <td>{{ $invoice->invoice_date->format('d/m/Y') }}</td>
+                        <td data-order="{{ $invoice->invoice_date->format('Y-m-d') }}">{{ $invoice->invoice_date->format('d/m/Y') }}</td>
                         <td>{{ optional($invoice->due_date)->format('d/m/Y') ?: '-' }}</td>
                         <td class="text-end text-nowrap">Rp {{ number_format($invoice->grand_total, 0, ',', '.') }}</td>
                         <td>
@@ -95,16 +95,33 @@
                             </div>
                         </td>
                     </tr>
-                @empty
-                    <tr>
-                        <td colspan="9" class="text-center text-muted py-5">Belum ada invoice.</td>
-                    </tr>
-                @endforelse
+                @endforeach
             </tbody>
         </table>
     </div>
-    <div class="card-body py-3">
-        {{ $invoices->withQueryString()->links() }}
-    </div>
 </div>
 @endsection
+
+@push('scripts')
+<script>
+    $(function () {
+        $('#invoiceTable').DataTable({
+            responsive: true,
+            autoWidth: false,
+            pageLength: 50,
+            lengthMenu: [[10, 25, 50, 100], [10, 25, 50, 100]],
+            order: [[4, 'desc']],
+            language: {
+                emptyTable: 'Belum ada invoice.',
+                search: 'Cari:',
+                lengthMenu: 'Tampilkan _MENU_ data',
+                info: 'Menampilkan _START_ sampai _END_ dari _TOTAL_ data',
+                infoEmpty: 'Menampilkan 0 sampai 0 dari 0 data',
+                zeroRecords: 'Data tidak ditemukan',
+                paginate: { first: 'Awal', last: 'Akhir', next: '›', previous: '‹' }
+            },
+            columnDefs: [{ targets: -1, orderable: false, searchable: false }]
+        });
+    });
+</script>
+@endpush

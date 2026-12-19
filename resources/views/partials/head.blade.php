@@ -66,4 +66,28 @@
     .tt-suggestion:hover {
         background-color: #f8f9fa;
     }
+    .dt-container .dt-layout-row:first-child {
+        align-items: center;
+        margin-top: 0 !important;
+        margin-bottom: .5rem;
+    }
+    .dt-container .dt-length label {
+        display: inline-flex;
+        align-items: center;
+        gap: .375rem;
+        margin-bottom: 0;
+        white-space: nowrap;
+    }
+    .dt-container .dt-length select {
+        display: inline-block;
+        width: auto;
+    }
+    .dt-container .dt-search input {
+        width: min(14rem, 55vw);
+    }
+    @media (max-width: 767px) {
+        .dt-container .dt-search {
+            text-align: left;
+        }
+    }
 </style>

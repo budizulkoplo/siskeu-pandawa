@@ -86,6 +86,7 @@ Route::middleware('auth')->group(function () {
         Route::get('/{deliveryOrder}/edit', [DeliveryOrderController::class, 'editConsignment'])->name('edit');
         Route::put('/{deliveryOrder}/consignment', [DeliveryOrderController::class, 'updateConsignment'])->name('update');
         Route::patch('/{deliveryOrder}/cancel', [DeliveryOrderController::class, 'cancelConsignment'])->name('cancel');
+        Route::get('/{deliveryOrder}/print', [DeliveryOrderController::class, 'print'])->name('print');
         Route::get('/{deliveryOrder}', [DeliveryOrderController::class, 'show'])->name('show');
     });
     Route::prefix('stok-opname')->name('stock-opname.')->group(function () {

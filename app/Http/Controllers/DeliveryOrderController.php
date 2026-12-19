@@ -16,7 +16,7 @@ use Illuminate\Support\Facades\DB;
 
 class DeliveryOrderController extends Controller
 {
-    public function index() { return view('delivery.index', ['orders' => DeliveryOrder::with(['customer.location', 'invoice', 'sourceLocation', 'destinationLocation'])->latest()->paginate(25)]); }
+    public function index() { return view('delivery.index', ['orders' => DeliveryOrder::with(['customer.location', 'invoice', 'sourceLocation', 'destinationLocation'])->latest()->get()]); }
 
     public function create(Invoice $invoice) {
         $invoice->load(['customer', 'items.item']);
@@ -176,6 +176,16 @@ class DeliveryOrderController extends Controller
         return view('delivery.show', [
             'order' => $deliveryOrder->load(['customer', 'invoice', 'sourceLocation', 'destinationLocation', 'items.item']),
             'setting' => Setting::first(),
+            'autoPrint' => false,
+        ]);
+    }
+
+    public function print(DeliveryOrder $deliveryOrder)
+    {
+        return view('delivery.show', [
+            'order' => $deliveryOrder->load(['customer', 'invoice', 'sourceLocation', 'destinationLocation', 'items.item']),
+            'setting' => Setting::first(),
+            'autoPrint' => true,
         ]);
     }
 
@@ -186,19 +196,38 @@ class DeliveryOrderController extends Controller
 
     public function editConsignment(DeliveryOrder $deliveryOrder)
     {
-        $this->ensureConsignment($deliveryOrder);
-        abort_if($deliveryOrder->status === 'cancelled', 422, 'Konsinyasi yang sudah dibatalkan tidak dapat diedit.');
+        abort_if($deliveryOrder->status === 'cancelled', 422, 'Surat jalan yang sudah dibatalkan tidak dapat diedit.');
+
+        if (! $deliveryOrder->isConsignment()) {
+            return view('delivery.edit', [
+                'order' => $deliveryOrder->load(['customer', 'invoice', 'items']),
+            ]);
+        }
 
         return view('delivery.consignment-form', [
-            'order' => $deliveryOrder->load('items'),
+            'order' => $deliveryOrder->load(['customer', 'items']),
             'items' => Item::where('is_active', true)->orderBy('name')->get(),
         ]);
     }
 
     public function updateConsignment(Request $request, DeliveryOrder $deliveryOrder, AuditService $audit)
     {
-        $this->ensureConsignment($deliveryOrder);
-        abort_if($deliveryOrder->status === 'cancelled', 422, 'Konsinyasi yang sudah dibatalkan tidak dapat diedit.');
+        abort_if($deliveryOrder->status === 'cancelled', 422, 'Surat jalan yang sudah dibatalkan tidak dapat diedit.');
+
+        if (! $deliveryOrder->isConsignment()) {
+            $validated = $request->validate([
+                'delivery_date' => 'required|date',
+                'recipient_name' => 'nullable|string|max:150',
+                'shipping_address' => 'nullable|string|max:2000',
+                'notes' => 'nullable|string|max:2000',
+            ]);
+            $old = $deliveryOrder->toArray();
+            $deliveryOrder->update($validated);
+            $audit->record($deliveryOrder, 'updated', $old, $deliveryOrder->fresh()->toArray(), 'Surat jalan diperbarui.');
+
+            return redirect()->route('delivery.show', $deliveryOrder)->with('success', 'Surat jalan berhasil diperbarui.');
+        }
+
         $validated = $request->validate([
             'delivery_date' => 'required|date',
             'recipient_name' => 'nullable|string|max:150',
