@@ -82,11 +82,11 @@ methodSelect.addEventListener('change',updatePaymentFields);updatePaymentFields(
 const customerSelect=document.getElementById('customerId'),doctorSelect=document.getElementById('doctorId');
 function filterDoctors(){
  const customerId=customerSelect.value;
- [...doctorSelect.options].forEach(option=>{option.hidden=!!option.value&&(!customerId||option.dataset.customer!==customerId);option.disabled=option.hidden});
+ [...doctorSelect.options].forEach(option=>{option.hidden=!!option.value&&!!customerId&&option.dataset.customer!==customerId;option.disabled=option.hidden});
  if(doctorSelect.selectedOptions[0]?.hidden)doctorSelect.value='';
  $(doctorSelect).trigger('change');
 }
-customerSelect.addEventListener('change',filterDoctors);filterDoctors();
+$(customerSelect).on('change',filterDoctors);filterDoctors();
 document.getElementById('addInvoiceLine').onclick=()=>{
  const row=document.createElement('tr');row.innerHTML=`<td class="line-no text-center"></td><td><select name="items[${invoiceLine}][item_id]" class="form-select form-select-sm item-select" required>${itemOptions}</select><input name="items[${invoiceLine}][description]" type="hidden"></td><td><input name="items[${invoiceLine}][batch_no]" class="form-control form-control-sm" placeholder="No. batch"></td><td><select class="form-select form-select-sm price-type"><option value="1">Harga Jual 1</option><option value="2">Harga Jual 2</option></select></td><td><input name="items[${invoiceLine}][quantity]" type="number" inputmode="decimal" step=".001" min=".001" value="1" class="form-control form-control-sm" required></td><td><input name="items[${invoiceLine}][unit]" class="form-control form-control-sm" value="pcs"></td><td><input name="items[${invoiceLine}][unit_price]" type="number" inputmode="decimal" step=".01" min="0" value="0" class="form-control form-control-sm" required></td><td><input name="items[${invoiceLine}][discount]" type="number" inputmode="decimal" step=".01" min="0" value="0" class="form-control form-control-sm"></td><td><input name="items[${invoiceLine}][tax]" type="number" inputmode="decimal" step=".01" min="0" value="0" class="form-control form-control-sm"></td><td><button type="button" class="btn btn-sm btn-danger remove">×</button></td>`;
  document.querySelector('#invoiceLines tbody').append(row);row.querySelector('.remove').onclick=()=>{row.remove();renumberLines();calculateInvoice();};invoiceLine++;renumberLines();calculateInvoice();
