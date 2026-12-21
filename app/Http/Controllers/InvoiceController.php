@@ -60,6 +60,15 @@ class InvoiceController extends Controller
         ]);
     }
 
+    private function invoiceAdjustments(Request $request, float $subtotal): array
+    {
+        $discount = round($subtotal * $request->float('discount_percent') / 100, 2);
+        $taxableSubtotal = max(0, $subtotal - $discount);
+        $tax = round($taxableSubtotal * $request->float('tax_percent') / 100, 2);
+
+        return [$discount, $tax];
+    }
+
     public function store(Request $request, AuditService $audit)
     {
         $request->validate([
@@ -71,6 +80,8 @@ class InvoiceController extends Controller
             'payment_method' => 'required|in:cash,tempo',
             'due_date' => 'nullable|required_if:payment_method,tempo|date|after_or_equal:invoice_date',
             'financial_account_id' => 'required|exists:financial_accounts,id',
+            'discount_percent' => 'nullable|numeric|min:0|max:100',
+            'tax_percent' => 'nullable|numeric|min:0|max:100',
             'items' => 'required|array|min:1',
             'items.*.description' => 'nullable|string|max:255',
             'items.*.item_id' => 'required|exists:items,id',
@@ -92,8 +103,7 @@ class InvoiceController extends Controller
                 return [...$line, 'description' => $line['description'] ?: ($item?->name ?? ''), 'unit' => $line['unit'] ?: ($item?->unit ?? null), 'discount' => $discount, 'tax' => $tax, 'total' => $base - $discount + $tax];
             });
             $subtotal = $lines->sum(fn ($line) => (float) $line['total']);
-            $discount = $request->float('discount');
-            $tax = $request->float('tax');
+            [$discount, $tax] = $this->invoiceAdjustments($request, $subtotal);
             $grandTotal = $subtotal - $discount + $tax;
             $feeAmount = round($grandTotal * $feePercent / 100, 2);
             $paymentMethod = $request->string('payment_method')->toString();
@@ -178,6 +188,8 @@ class InvoiceController extends Controller
             'payment_method' => 'required|in:cash,tempo',
             'due_date' => 'nullable|required_if:payment_method,tempo|date|after_or_equal:invoice_date',
             'financial_account_id' => 'required|exists:financial_accounts,id',
+            'discount_percent' => 'nullable|numeric|min:0|max:100',
+            'tax_percent' => 'nullable|numeric|min:0|max:100',
             'items' => 'required|array|min:1',
             'items.*.description' => 'nullable|string|max:255',
             'items.*.item_id' => 'required|exists:items,id',
@@ -208,8 +220,7 @@ class InvoiceController extends Controller
             }
 
             $subtotal = $lines->sum('total');
-            $discount = $request->float('discount');
-            $tax = $request->float('tax');
+            [$discount, $tax] = $this->invoiceAdjustments($request, $subtotal);
             $grandTotal = $subtotal - $discount + $tax;
             $paymentMethod = $request->string('payment_method')->toString();
             $paidTotal = $paymentMethod === 'cash' ? $grandTotal : 0;

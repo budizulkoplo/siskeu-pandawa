@@ -2,6 +2,11 @@
 @section('content')
 @php
     $editing = isset($invoice);
+    $discountPercent = $editing && (float) $invoice->subtotal > 0
+        ? round((float) $invoice->discount / (float) $invoice->subtotal * 100, 6)
+        : 0;
+    $taxableSubtotal = $editing ? max(0, (float) $invoice->subtotal - (float) $invoice->discount) : 0;
+    $taxPercent = $taxableSubtotal > 0 ? round((float) $invoice->tax / $taxableSubtotal * 100, 6) : 0;
     $formLines = old('items', $editing
         ? $invoice->items->map(fn ($line) => $line->only(['item_id', 'description', 'batch_no', 'quantity', 'unit', 'unit_price', 'discount', 'tax']))->all()
         : [['item_id' => '', 'description' => '', 'batch_no' => '', 'quantity' => 1, 'unit' => 'pcs', 'unit_price' => 0, 'discount' => 0, 'tax' => 0]]);
@@ -52,8 +57,8 @@
         </div>
         <button type="button" class="btn btn-sm btn-outline-primary" id="addInvoiceLine">Tambah Baris</button>
         <div class="row g-3 mt-3">
-            <div class="col-md-3"><label class="form-label">Diskon Invoice</label><input name="discount" type="number" inputmode="decimal" step=".01" min="0" value="{{ old('discount', $editing ? $invoice->discount : 0) }}" class="form-control form-control-sm"></div>
-            <div class="col-md-3"><label class="form-label">Pajak / PPN</label><input name="tax" type="number" inputmode="decimal" step=".01" min="0" value="{{ old('tax', $editing ? $invoice->tax : 0) }}" class="form-control form-control-sm"></div>
+            <div class="col-md-3"><label class="form-label">Diskon Invoice (%)</label><div class="input-group input-group-sm"><input name="discount_percent" type="number" inputmode="decimal" step="any" min="0" max="100" value="{{ old('discount_percent', $discountPercent) }}" class="form-control"><span class="input-group-text">%</span></div><small class="text-muted">Nominal: <span id="discountAmountPreview">Rp 0</span></small></div>
+            <div class="col-md-3"><label class="form-label">Pajak / PPN (%)</label><div class="input-group input-group-sm"><input name="tax_percent" type="number" inputmode="decimal" step="any" min="0" max="100" value="{{ old('tax_percent', $taxPercent) }}" class="form-control"><span class="input-group-text">%</span></div><small class="text-muted">Nominal: <span id="taxAmountPreview">Rp 0</span></small></div>
             <div class="col-md-6"><label class="form-label">Catatan</label><input name="notes" class="form-control form-control-sm" value="{{ old('notes', $editing ? $invoice->notes : '') }}"></div>
         </div>
         <div class="row justify-content-end mt-3">
@@ -100,6 +105,7 @@ $(document).on('change', '#invoiceLines .item-select, #invoiceLines .price-type'
 });
 function renumberLines(){document.querySelectorAll('#invoiceLines tbody tr').forEach((row,index)=>row.querySelector('.line-no').textContent=index+1)}
 function formatRupiah(value){return 'Rp '+(Number(value)||0).toLocaleString('id-ID',{maximumFractionDigits:2})}
+function roundMoney(value){return Math.round((value+Number.EPSILON)*100)/100}
 function calculateInvoice(){
  let subtotal=0;
  document.querySelectorAll('#invoiceLines tbody tr').forEach(row=>{
@@ -109,14 +115,19 @@ function calculateInvoice(){
   const tax=parseFloat(row.querySelector('input[name$="[tax]"]')?.value)||0;
   subtotal+=(qty*price)-discount+tax;
  });
- const invoiceDiscount=parseFloat(document.querySelector('[name="discount"]')?.value)||0;
- const invoiceTax=parseFloat(document.querySelector('[name="tax"]')?.value)||0;
+ const discountPercent=parseFloat(document.querySelector('[name="discount_percent"]')?.value)||0;
+ const invoiceDiscount=roundMoney(subtotal*discountPercent/100);
+ const taxableSubtotal=Math.max(0,subtotal-invoiceDiscount);
+ const taxPercent=parseFloat(document.querySelector('[name="tax_percent"]')?.value)||0;
+ const invoiceTax=roundMoney(taxableSubtotal*taxPercent/100);
  document.getElementById('subtotalPreview').textContent=formatRupiah(subtotal);
  document.getElementById('discountPreview').textContent=formatRupiah(invoiceDiscount);
+ document.getElementById('discountAmountPreview').textContent=formatRupiah(invoiceDiscount);
  document.getElementById('taxPreview').textContent=formatRupiah(invoiceTax);
+ document.getElementById('taxAmountPreview').textContent=formatRupiah(invoiceTax);
  document.getElementById('grandTotalPreview').textContent=formatRupiah(subtotal-invoiceDiscount+invoiceTax);
 }
-document.addEventListener('input',e=>{if(e.target.closest('#invoiceLines')||e.target.name==='discount'||e.target.name==='tax')calculateInvoice()});
+document.addEventListener('input',e=>{if(e.target.closest('#invoiceLines')||e.target.name==='discount_percent'||e.target.name==='tax_percent')calculateInvoice()});
 document.querySelectorAll('#invoiceLines tbody .item-select').forEach(select=>{
  const option=select.selectedOptions[0],row=select.closest('tr');
  if(option&&option.value){row.querySelector('input[name$="[description]"]').value=option.dataset.name||''}
