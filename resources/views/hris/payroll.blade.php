@@ -13,12 +13,12 @@
     </div>
 
     <div class="card border-0 shadow-sm mb-3">
-        <div class="card-body d-flex flex-wrap justify-content-between align-items-center gap-3">
-            <div>
+        <div class="card-body d-flex flex-wrap align-items-center gap-3">
+            <div class="me-auto">
                 <strong>Periode {{ $period->translatedFormat('F Y') }}</strong>
                 <div class="small text-muted">Absensi dan izin tidak memengaruhi perhitungan gaji. Reimbursement dicairkan melalui payroll.</div>
             </div>
-            <form method="POST" action="{{ route('hris.payroll.generate') }}" class="d-flex gap-2">
+            <form method="POST" action="{{ route('hris.payroll.generate') }}" class="d-flex justify-content-end gap-2 ms-auto w-auto flex-shrink-0">
                 @csrf
                 <input type="hidden" name="month" value="{{ $period->format('Y-m') }}">
                 <button class="btn btn-primary">
@@ -66,11 +66,13 @@
                             <td class="text-nowrap">Rp {{ number_format($row->totalDeductions(), 0, ',', '.') }}</td>
                             <td class="text-nowrap fw-semibold">Rp {{ number_format($row->netTotal(), 0, ',', '.') }}</td>
                             <td class="text-nowrap">
-                                <form id="{{ $payrollFormId }}" method="POST" action="{{ route('hris.payroll.update', $row) }}">
+                                <div class="d-grid gap-1" style="width: 92px">
+                                <form id="{{ $payrollFormId }}" method="POST" action="{{ route('hris.payroll.update', $row) }}" class="mb-0">
                                     @csrf @method('PUT')
-                                    <button class="btn btn-sm btn-primary">Simpan</button>
+                                    <button type="submit" class="btn btn-sm btn-primary w-100"><i class="bi bi-save me-1"></i>Simpan</button>
                                 </form>
-                                <a href="{{ route('hris.payroll.slip', $row) }}" class="btn btn-sm btn-outline-secondary mt-1" target="_blank">Slip</a>
+                                <a href="{{ route('hris.payroll.slip', $row) }}" class="btn btn-sm btn-outline-secondary w-100" target="_blank" rel="noopener"><i class="bi bi-printer me-1"></i>Slip</a>
+                                </div>
                             </td>
                         </tr>
                     @endforeach
