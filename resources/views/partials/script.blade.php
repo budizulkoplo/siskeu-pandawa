@@ -167,6 +167,35 @@
         });
         })();
         $( document ).ready(function() {$('#bdy').addClass('sidebar')});
+        document.addEventListener('DOMContentLoaded', function () {
+            const sidebarStateKey = 'pandawa-sidebar-collapsed';
+            const setSidebarCollapsed = function (collapsed) {
+                localStorage.setItem(sidebarStateKey, collapsed ? 'true' : 'false');
+                document.body.classList.toggle('sidebar-collapse', collapsed);
+                if (collapsed) document.body.classList.remove('sidebar-open');
+            };
+            const rememberSidebarState = function () {
+                localStorage.setItem(sidebarStateKey, document.body.classList.contains('sidebar-collapse') ? 'true' : 'false');
+            };
+
+            if (localStorage.getItem(sidebarStateKey) === 'true') setSidebarCollapsed(true);
+
+            document.querySelectorAll('.app-sidebar .menu-link[href]:not([href="#"])').forEach(function (link) {
+                link.addEventListener('click', function () {
+                    setSidebarCollapsed(true);
+                });
+            });
+
+            document.querySelectorAll('[data-lte-toggle="sidebar"], .sidebar-overlay').forEach(function (control) {
+                control.addEventListener('click', function () {
+                    window.setTimeout(rememberSidebarState, 0);
+                });
+            });
+
+            window.addEventListener('resize', function () {
+                if (localStorage.getItem(sidebarStateKey) === 'true') setSidebarCollapsed(true);
+            });
+        });
         function initializeAppSelect2(scope) {
             $(scope).find('select').addBack('select').each(function () {
                 const select = $(this);

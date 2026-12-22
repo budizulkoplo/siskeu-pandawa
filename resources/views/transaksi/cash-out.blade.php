@@ -358,6 +358,11 @@
 @push('styles')
 <style>
     .modal-xxl { max-width: 95vw; }
+    #modalNota .modal-content > .row { flex: 1 1 auto; min-height: 0; }
+    #modalNota .modal-content > .row > .col-lg-9 { display: flex; min-height: 0; }
+    #modalNota #frmNota { display: flex; flex: 1 1 auto; flex-direction: column; min-height: 0; }
+    #modalNota #frmNota .modal-body { min-height: 0; overflow-y: auto; }
+    #modalNota .cash-summary-panel { max-height: 100%; overflow-y: auto; }
     .card-info.card-outline { border-top: 3px solid #0dcaf0; }
     .cash-detail-heading { margin: 24px 0 12px; }
     .cash-detail-table { margin-bottom: 0; vertical-align: middle; }
