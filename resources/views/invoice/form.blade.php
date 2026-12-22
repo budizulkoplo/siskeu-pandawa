@@ -54,7 +54,7 @@
                 </tbody>
             </table>
         </div>
-        <button type="button" class="btn btn-sm btn-outline-primary" id="addInvoiceLine">Tambah Baris</button>
+        <div class="d-flex justify-content-end"><button type="button" class="btn btn-sm btn-outline-primary" id="addInvoiceLine">Tambah Baris</button></div>
         <div class="row g-3 mt-3">
             <div class="col-md-3"><label class="form-label">Diskon Invoice (%)</label><div class="input-group input-group-sm"><input name="discount_percent" type="number" inputmode="decimal" step="any" min="0" max="100" value="{{ old('discount_percent', $discountPercent) }}" class="form-control"><span class="input-group-text">%</span></div><small class="text-muted">Nominal: <span id="discountAmountPreview">Rp 0</span></small></div>
             <div class="col-md-3"><label class="form-label">Pajak / PPN (%)</label><div class="input-group input-group-sm"><input name="tax_percent" type="number" inputmode="decimal" step="any" min="0" max="100" value="{{ old('tax_percent', $taxPercent) }}" class="form-control"><span class="input-group-text">%</span></div><small class="text-muted">Nominal: <span id="taxAmountPreview">Rp 0</span></small></div>
@@ -71,7 +71,7 @@
             </div>
         </div>
     </div>
-    <div class="card-footer"><button class="btn btn-primary">{{ $editing ? 'Simpan Perubahan' : 'Simpan Invoice' }}</button></div>
+    <div class="card-footer d-flex justify-content-end"><button class="btn btn-primary">{{ $editing ? 'Simpan Perubahan' : 'Simpan Invoice' }}</button></div>
 </form>
 @endsection
 @push('scripts')
