@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Models\Employee;
+use App\Models\HrisPayroll;
 use App\Models\ReimbursementClaim;
 use App\Services\AuditService;
 use Illuminate\Http\Request;
@@ -36,15 +37,18 @@ class ReimbursementController extends Controller
         $summary = $claims->groupBy('employee_id')->map(function ($employeeClaims) {
             return [
                 'employee' => $employeeClaims->first()->employee,
-                'pending' => $employeeClaims->where('status', 'pending')->sum('amount'),
-                'approved' => $employeeClaims->where('status', 'approved')->sum('amount'),
-                'paid' => $employeeClaims->where('status', 'paid')->sum('amount'),
+                'total' => $employeeClaims->whereIn('status', ['pending', 'approved'])->sum('amount'),
             ];
         });
+        $payrollEmployeeIds = HrisPayroll::whereDate('period', $payrollMonth)
+            ->pluck('employee_id')
+            ->map(fn ($employeeId) => (int) $employeeId)
+            ->all();
 
         return view('reimbursements.index', [
             'claims' => $claims,
             'summary' => $summary,
+            'payrollEmployeeIds' => $payrollEmployeeIds,
             'employees' => Employee::where('status', 'aktif')->orderBy('name')->get(),
             'categories' => self::CATEGORIES,
             'month' => $month,
@@ -84,59 +88,27 @@ class ReimbursementController extends Controller
                 'amount' => $validated['amount'],
                 'receipt_reference' => $validated['receipt_reference'] ?? null,
                 'notes' => $validated['notes'] ?? null,
-                'status' => 'pending',
+                'status' => 'approved',
                 'created_by' => auth()->id(),
             ]);
             $claim->update([
                 'claim_no' => 'RMB-'.str_replace('-', '', substr($payrollMonth, 0, 7)).'-'.str_pad((string) $claim->id, 6, '0', STR_PAD_LEFT),
             ]);
 
+            $payroll = HrisPayroll::where('employee_id', $claim->employee_id)
+                ->whereDate('period', $payrollMonth)
+                ->lockForUpdate()
+                ->first();
+            if ($payroll) {
+                $payroll->increment('reimbursement_amount', $claim->amount);
+            }
+
             return $claim;
         });
 
-        $audit->record($claim->load('employee'), 'created', null, $claim->toArray(), 'Pengajuan reimbursement dibuat.');
+        $audit->record($claim->load('employee'), 'created', null, $claim->toArray(), 'Reimbursement dicatat untuk periode payroll.');
 
         return redirect()->route('reimbursements.index', ['month' => $validated['payroll_month']])
-            ->with('success', 'Pengajuan reimbursement berhasil dicatat dan menunggu persetujuan.');
-    }
-
-    public function updateStatus(Request $request, ReimbursementClaim $reimbursement, AuditService $audit)
-    {
-        $validated = $request->validate([
-            'status' => ['required', Rule::in(['approved', 'rejected', 'paid'])],
-        ]);
-        $allowedTransitions = [
-            'pending' => ['approved', 'rejected'],
-            'approved' => ['paid'],
-        ];
-        if (! in_array($validated['status'], $allowedTransitions[$reimbursement->status] ?? [], true)) {
-            throw ValidationException::withMessages([
-                'status' => 'Status reimbursement tidak dapat diubah ke pilihan tersebut.',
-            ]);
-        }
-
-        $oldValues = $reimbursement->toArray();
-        DB::transaction(function () use ($reimbursement, $validated) {
-            $reimbursement->status = $validated['status'];
-            if (in_array($validated['status'], ['approved', 'rejected'], true)) {
-                $reimbursement->reviewed_by = auth()->id();
-                $reimbursement->reviewed_at = now();
-            }
-            if ($validated['status'] === 'paid') {
-                $reimbursement->paid_by = auth()->id();
-                $reimbursement->paid_at = now();
-            }
-            $reimbursement->save();
-        });
-
-        $audit->record(
-            $reimbursement->fresh()->load('employee'),
-            'status_changed',
-            $oldValues,
-            $reimbursement->fresh()->toArray(),
-            'Status reimbursement diubah.'
-        );
-
-        return back()->with('success', 'Status reimbursement berhasil diperbarui.');
+            ->with('success', 'Reimbursement berhasil dicatat dan akan dibayarkan melalui payroll.');
     }
 }

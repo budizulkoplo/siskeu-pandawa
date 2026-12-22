@@ -102,7 +102,6 @@ Route::middleware('auth')->group(function () {
     Route::prefix('reimbursement')->name('reimbursements.')->group(function () {
         Route::get('/', [ReimbursementController::class, 'index'])->name('index');
         Route::post('/', [ReimbursementController::class, 'store'])->name('store');
-        Route::patch('/{reimbursement}/status', [ReimbursementController::class, 'updateStatus'])->name('status');
     });
     Route::prefix('hris')->name('hris.')->group(function () {
         Route::get('/jam-kerja', [HrisController::class, 'workHours'])->name('work-hours');

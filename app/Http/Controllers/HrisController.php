@@ -10,6 +10,7 @@ use App\Models\HrisPayroll;
 use App\Models\HrisSalaryMaster;
 use App\Models\HrisWorkDay;
 use App\Models\ReimbursementClaim;
+use App\Models\Setting;
 use Carbon\Carbon;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -319,12 +320,11 @@ class HrisController extends Controller
         ]);
         $period = Carbon::createFromFormat('Y-m', $validated['month'])->startOfMonth();
         $periodEnd = $period->copy()->endOfMonth();
-        $workDays = HrisWorkDay::where('is_workday', true)->pluck('day_of_week')->map(fn ($day) => (int) $day)->all();
         $created = 0;
         $missingSalary = 0;
         $alreadyGenerated = 0;
 
-        DB::transaction(function () use ($period, $periodEnd, $workDays, &$created, &$missingSalary, &$alreadyGenerated, $request) {
+        DB::transaction(function () use ($period, $periodEnd, &$created, &$missingSalary, &$alreadyGenerated, $request) {
             $employees = $this->activeEmployees()->get();
             $employeeIds = $employees->pluck('id');
             $bonusAmounts = HrisBonus::whereDate('period', $period->toDateString())
@@ -334,7 +334,7 @@ class HrisController extends Controller
                 ->groupBy('employee_id')
                 ->pluck('total', 'employee_id');
             $reimbursementAmounts = ReimbursementClaim::whereDate('payroll_month', $period->toDateString())
-                ->where('status', 'approved')
+                ->whereIn('status', ['pending', 'approved'])
                 ->whereIn('employee_id', $employeeIds)
                 ->select('employee_id')
                 ->selectRaw('SUM(amount) as total')
@@ -360,16 +360,9 @@ class HrisController extends Controller
                     continue;
                 }
 
-                $attendanceDays = HrisAttendance::where('employee_id', $employee->id)
-                    ->where('status', 'present')
-                    ->whereBetween('attendance_date', [$period->toDateString(), $periodEnd->toDateString()])
-                    ->count();
-
                 HrisPayroll::create([
                     'employee_id' => $employee->id,
                     'period' => $period->toDateString(),
-                    'attendance_days' => $attendanceDays,
-                    'leave_days' => $this->approvedLeaveDays($employee->id, $period, $periodEnd, $workDays),
                     'base_salary' => $salary->base_salary,
                     'communication_allowance' => $salary->communication_allowance,
                     'meal_allowance' => $salary->meal_allowance,
@@ -410,6 +403,7 @@ class HrisController extends Controller
     {
         return view('hris.payroll-slip', [
             'payroll' => $payroll->load('employee'),
+            'setting' => Setting::first(),
         ]);
     }
 
@@ -436,26 +430,4 @@ class HrisController extends Controller
         return Carbon::createFromFormat('Y-m', $validated['month'] ?? now()->format('Y-m'))->startOfMonth();
     }
 
-    private function approvedLeaveDays(int $employeeId, Carbon $periodStart, Carbon $periodEnd, array $workDays): int
-    {
-        $requests = HrisLeaveRequest::where('employee_id', $employeeId)
-            ->where('status', 'approved')
-            ->whereDate('start_date', '<=', $periodEnd->toDateString())
-            ->whereDate('end_date', '>=', $periodStart->toDateString())
-            ->get();
-        $dates = [];
-
-        foreach ($requests as $leave) {
-            $date = Carbon::parse($leave->start_date)->max($periodStart)->startOfDay();
-            $lastDate = Carbon::parse($leave->end_date)->min($periodEnd)->startOfDay();
-            while ($date->lte($lastDate)) {
-                if (in_array($date->dayOfWeek, $workDays, true)) {
-                    $dates[$date->toDateString()] = true;
-                }
-                $date->addDay();
-            }
-        }
-
-        return count($dates);
-    }
 }

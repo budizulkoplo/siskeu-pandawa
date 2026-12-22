@@ -29,16 +29,24 @@ class HrisWorkflowTest extends TestCase
             'hris.leave-requests',
             'hris.salary-master',
             'hris.bonuses',
-            'hris.payroll',
         ] as $routeName) {
             $this->get(route($routeName))->assertOk();
         }
+        $this->get(route('hris.payroll'))
+            ->assertOk()
+            ->assertSee('payrollTable')
+            ->assertDontSee('<th>Hadir</th>', false)
+            ->assertDontSee('<th>Izin</th>', false);
 
         $payroll = HrisPayroll::create([
             'period' => '2026-01-01',
             'generated_by' => $user->id,
         ]);
-        $this->get(route('hris.payroll.slip', $payroll))->assertOk();
+        $this->get(route('hris.payroll.slip', $payroll))
+            ->assertOk()
+            ->assertSee('58mm')
+            ->assertDontSee('Kehadiran')
+            ->assertDontSee('Izin disetujui');
     }
 
     public function test_admin_can_update_weekly_working_hours(): void
@@ -149,13 +157,13 @@ class HrisWorkflowTest extends TestCase
             ->assertRedirect(route('hris.payroll', ['month' => '2026-01']));
 
         $payroll = HrisPayroll::where('employee_id', $employee->id)->firstOrFail();
-        $this->assertSame(1, $payroll->attendance_days);
-        $this->assertSame(1, $payroll->leave_days);
+        $this->assertSame(0, $payroll->attendance_days);
+        $this->assertSame(0, $payroll->leave_days);
         $this->assertEquals(2500000, $payroll->base_salary);
-        $this->assertEquals(125000, $payroll->reimbursement_amount);
+        $this->assertEquals(200000, $payroll->reimbursement_amount);
         $this->assertEquals(50000, $payroll->bonus_amount);
         $this->assertEquals(3511000, $payroll->grossTotal() - $payroll->bonus_amount - $payroll->reimbursement_amount);
-        $this->assertEquals(3686000, $payroll->grossTotal());
+        $this->assertEquals(3761000, $payroll->grossTotal());
 
         $payroll->update(['loan_deduction' => 25000]);
 
@@ -163,7 +171,50 @@ class HrisWorkflowTest extends TestCase
             ->assertRedirect(route('hris.payroll', ['month' => '2026-01']));
 
         $this->assertEquals(25000, $payroll->fresh()->loan_deduction);
-        $this->assertEquals(3661000, $payroll->fresh()->netTotal());
+        $this->assertEquals(3736000, $payroll->fresh()->netTotal());
+    }
+
+    public function test_admin_can_record_reimbursement_without_approval_and_update_existing_payroll(): void
+    {
+        $user = $this->createUser();
+        $employee = Employee::create([
+            'employee_no' => 'HR-002',
+            'name' => 'Pegawai Reimbursement',
+            'status' => 'aktif',
+        ]);
+        $payroll = HrisPayroll::create([
+            'employee_id' => $employee->id,
+            'period' => '2026-01-01',
+            'reimbursement_amount' => 50000,
+            'generated_by' => $user->id,
+        ]);
+
+        $this->actingAs($user)
+            ->post(route('reimbursements.store'), [
+                'employee_id' => $employee->id,
+                'expense_date' => '2026-01-12',
+                'payroll_month' => '2026-01',
+                'category' => 'Transportasi',
+                'purpose' => 'Perjalanan dinas',
+                'description' => 'Transport ke lokasi customer',
+                'amount' => 125000,
+                'receipt_reference' => 'TRX-001',
+            ])
+            ->assertRedirect(route('reimbursements.index', ['month' => '2026-01']));
+
+        $this->assertDatabaseHas('reimbursement_claims', [
+            'employee_id' => $employee->id,
+            'status' => 'approved',
+            'amount' => 125000,
+        ]);
+        $this->assertEquals(175000, $payroll->fresh()->reimbursement_amount);
+
+        $this->get(route('reimbursements.index', ['month' => '2026-01']))
+            ->assertOk()
+            ->assertSee('reimbursementTable')
+            ->assertSee('Tercatat di Payroll')
+            ->assertDontSee('Setujui')
+            ->assertDontSee('Tandai Dibayar');
     }
 
     private function createUser(): User

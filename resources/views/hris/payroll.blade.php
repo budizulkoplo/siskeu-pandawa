@@ -16,7 +16,7 @@
         <div class="card-body d-flex flex-wrap justify-content-between align-items-center gap-3">
             <div>
                 <strong>Periode {{ $period->translatedFormat('F Y') }}</strong>
-                <div class="small text-muted">Reimbursement yang dihitung hanya klaim berstatus disetujui pada periode terpilih.</div>
+                <div class="small text-muted">Absensi dan izin tidak memengaruhi perhitungan gaji. Reimbursement dicairkan melalui payroll.</div>
             </div>
             <form method="POST" action="{{ route('hris.payroll.generate') }}" class="d-flex gap-2">
                 @csrf
@@ -43,21 +43,19 @@
     <div class="card border-0 shadow-sm">
         <div class="card-header bg-white fw-semibold">Rincian Payroll</div>
         <div class="table-responsive">
-            <table class="table table-sm table-hover align-middle mb-0" style="min-width: 1650px">
+            <table id="payrollTable" class="table table-sm table-hover align-middle mb-0 w-100" style="min-width: 1450px">
                 <thead class="table-light">
                     <tr>
-                        <th>Pegawai</th><th>Hadir</th><th>Izin</th><th>Gaji</th><th>Pulsa</th><th>Makan</th><th>Expense</th>
+                        <th>Pegawai</th><th>Gaji</th><th>Pulsa</th><th>Makan</th><th>Expense</th>
                         <th>Bonus</th><th>Reimbursement</th><th>Pot. Pinjaman</th><th>Pot. Asuransi</th><th>Zakat</th>
                         <th>Total Pendapatan</th><th>Total Potongan</th><th>Bersih</th><th>Aksi</th>
                     </tr>
                 </thead>
                 <tbody>
-                    @forelse($rows as $row)
+                    @foreach($rows as $row)
                         @php($payrollFormId = 'payroll-form-'.$row->id)
                         <tr>
                             <td class="text-nowrap">{{ $row->employee?->employee_no ?: '-' }}<br>{{ $row->employee?->name ?: 'Pegawai dihapus' }}</td>
-                            <td>{{ $row->attendance_days }}</td>
-                            <td>{{ $row->leave_days }}</td>
                             @foreach($payrollFields as $field => $label)
                                 <td>
                                     <input type="number" name="{{ $field }}" form="{{ $payrollFormId }}" value="{{ $row->{$field} }}"
@@ -75,11 +73,33 @@
                                 <a href="{{ route('hris.payroll.slip', $row) }}" class="btn btn-sm btn-outline-secondary mt-1" target="_blank">Slip</a>
                             </td>
                         </tr>
-                    @empty
-                        <tr><td colspan="16" class="text-center text-muted py-4">Belum ada payroll pada periode ini. Klik “Buat Payroll” setelah Master Gaji tersedia.</td></tr>
-                    @endforelse
+                    @endforeach
                 </tbody>
             </table>
         </div>
     </div>
 @endsection
+
+@push('scripts')
+    <script>
+        document.addEventListener('DOMContentLoaded', function () {
+            if (window.DataTable) {
+                new DataTable('#payrollTable', {
+                    responsive: true,
+                    autoWidth: false,
+                    pageLength: 25,
+                    order: [[0, 'asc']],
+                    language: {
+                        emptyTable: 'Belum ada payroll pada periode ini.',
+                        search: 'Cari:',
+                        lengthMenu: 'Tampilkan _MENU_ data',
+                        info: 'Menampilkan _START_ sampai _END_ dari _TOTAL_ data',
+                        infoEmpty: 'Menampilkan 0 sampai 0 dari 0 data',
+                        zeroRecords: 'Data tidak ditemukan',
+                        paginate: { first: 'Awal', last: 'Akhir', next: '›', previous: '‹' }
+                    }
+                });
+            }
+        });
+    </script>
+@endpush
