@@ -10,6 +10,7 @@ use App\Models\InvoicePayment;
 use App\Models\Item;
 use App\Models\Setting;
 use App\Models\Doctor;
+use App\Models\Employee;
 use App\Models\FinancialAccount;
 use App\Services\InventoryService;
 use App\Services\AuditService;
@@ -55,6 +56,10 @@ class InvoiceController extends Controller
             'invoice' => $invoice,
             'customers' => Customer::with(['location', 'doctors'])->where('status', 'aktif')->orderBy('name')->get(),
             'doctors' => Doctor::with('customer')->where('is_active', true)->orderBy('name')->get(),
+            'employees' => Employee::where('status', 'aktif')
+                ->when($invoice?->sales_employee_id, fn ($query) => $query->orWhereKey($invoice->sales_employee_id))
+                ->orderBy('name')
+                ->get(),
             'items' => Item::where('is_active', true)->orderBy('name')->get(),
             'accounts' => FinancialAccount::where('is_active', true)->orderBy('name')->get(),
         ]);
@@ -77,7 +82,7 @@ class InvoiceController extends Controller
             'patient_name' => 'nullable|string|max:150',
             'guarantor' => 'required|in:bpjs,jasaraharja,non_asuransi',
             'doctor_id' => 'nullable|exists:doctors,id',
-            'sales' => 'nullable|string|max:150',
+            'sales_employee_id' => 'nullable|exists:employees,id',
             'payment_method' => 'required|in:cash,tempo',
             'due_date' => 'nullable|date|after_or_equal:invoice_date',
             'financial_account_id' => 'required|exists:financial_accounts,id',
@@ -115,7 +120,7 @@ class InvoiceController extends Controller
                 'patient_name' => $request->string('patient_name')->toString() ?: null,
                 'guarantor' => $request->input('guarantor'),
                 'doctor_id' => $doctor?->id,
-                'sales' => $request->string('sales')->toString() ?: null,
+                'sales_employee_id' => $request->integer('sales_employee_id') ?: null,
                 'location_id' => $customer->location_id,
                 'financial_account_id' => $request->integer('financial_account_id') ?: null,
                 'subtotal' => $subtotal,
@@ -185,7 +190,7 @@ class InvoiceController extends Controller
             'patient_name' => 'nullable|string|max:150',
             'guarantor' => 'required|in:bpjs,jasaraharja,non_asuransi',
             'doctor_id' => 'nullable|exists:doctors,id',
-            'sales' => 'nullable|string|max:150',
+            'sales_employee_id' => 'nullable|exists:employees,id',
             'payment_method' => 'required|in:cash,tempo',
             'due_date' => 'nullable|date|after_or_equal:invoice_date',
             'financial_account_id' => 'required|exists:financial_accounts,id',
@@ -243,7 +248,7 @@ class InvoiceController extends Controller
                 'patient_name' => $request->string('patient_name')->toString() ?: null,
                 'guarantor' => $request->input('guarantor'),
                 'doctor_id' => $doctor?->id,
-                'sales' => $request->string('sales')->toString() ?: null,
+                'sales_employee_id' => $request->integer('sales_employee_id') ?: null,
                 'location_id' => $customer->location_id,
                 'financial_account_id' => $newAccountId,
                 'subtotal' => $subtotal,
@@ -358,7 +363,7 @@ class InvoiceController extends Controller
 
     public function show(Invoice $invoice)
     {
-        $invoice->load(['customer', 'doctor', 'items.item', 'payments', 'receivable', 'deliveryOrders']);
+        $invoice->load(['customer', 'doctor', 'salesEmployee', 'items.item', 'payments', 'receivable', 'deliveryOrders']);
         return view('invoice.show', [
             'invoice' => $invoice,
             'accounts' => FinancialAccount::where('is_active', true)->orderBy('name')->get(),
@@ -367,7 +372,7 @@ class InvoiceController extends Controller
 
     public function print(Invoice $invoice)
     {
-        $invoice->load(['customer', 'doctor', 'items.item', 'financialAccount']);
+        $invoice->load(['customer', 'doctor', 'salesEmployee', 'items.item', 'financialAccount']);
         $filename = \Illuminate\Support\Str::slug($invoice->invoice_no, '-').'.pdf';
         return Pdf::loadView('invoice.print', ['invoice' => $invoice, 'setting' => Setting::first() ?: new Setting()])->setPaper('a4')->stream($filename);
     }
