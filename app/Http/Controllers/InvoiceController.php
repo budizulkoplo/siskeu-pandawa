@@ -98,9 +98,7 @@ class InvoiceController extends Controller
             $lines = collect($request->input('items'))->map(function ($line) {
                 $item = ! empty($line['item_id']) ? Item::find($line['item_id']) : null;
                 $base = (float) $line['quantity'] * (float) $line['unit_price'];
-                $discount = (float) ($line['discount'] ?? 0);
-                $tax = (float) ($line['tax'] ?? 0);
-                return [...$line, 'description' => $line['description'] ?: ($item?->name ?? ''), 'unit' => $line['unit'] ?: ($item?->unit ?? null), 'discount' => $discount, 'tax' => $tax, 'total' => $base - $discount + $tax];
+                return [...$line, 'description' => $line['description'] ?: ($item?->name ?? ''), 'unit' => $line['unit'] ?: ($item?->unit ?? null), 'discount' => 0, 'tax' => 0, 'total' => $base];
             });
             $subtotal = $lines->sum(fn ($line) => (float) $line['total']);
             [$discount, $tax] = $this->invoiceAdjustments($request, $subtotal);
@@ -209,9 +207,7 @@ class InvoiceController extends Controller
             $lines = collect($request->input('items'))->map(function ($line) {
                 $item = ! empty($line['item_id']) ? Item::find($line['item_id']) : null;
                 $base = (float) $line['quantity'] * (float) $line['unit_price'];
-                $discount = (float) ($line['discount'] ?? 0);
-                $tax = (float) ($line['tax'] ?? 0);
-                return [...$line, 'description' => $line['description'] ?: ($item?->name ?? ''), 'unit' => $line['unit'] ?: ($item?->unit ?? null), 'discount' => $discount, 'tax' => $tax, 'total' => $base - $discount + $tax];
+                return [...$line, 'description' => $line['description'] ?: ($item?->name ?? ''), 'unit' => $line['unit'] ?: ($item?->unit ?? null), 'discount' => 0, 'tax' => 0, 'total' => $base];
             });
             foreach ($lines as $line) {
                 if (! $line['description']) {

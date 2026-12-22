@@ -8,8 +8,8 @@
     $taxableSubtotal = $editing ? max(0, (float) $invoice->subtotal - (float) $invoice->discount) : 0;
     $taxPercent = $taxableSubtotal > 0 ? round((float) $invoice->tax / $taxableSubtotal * 100, 6) : 0;
     $formLines = old('items', $editing
-        ? $invoice->items->map(fn ($line) => $line->only(['item_id', 'description', 'batch_no', 'quantity', 'unit', 'unit_price', 'discount', 'tax']))->all()
-        : [['item_id' => '', 'description' => '', 'batch_no' => '', 'quantity' => 1, 'unit' => 'pcs', 'unit_price' => 0, 'discount' => 0, 'tax' => 0]]);
+        ? $invoice->items->map(fn ($line) => $line->only(['item_id', 'description', 'batch_no', 'quantity', 'unit', 'unit_price']))->all()
+        : [['item_id' => '', 'description' => '', 'batch_no' => '', 'quantity' => 1, 'unit' => 'pcs', 'unit_price' => 0]]);
     $formLines = array_values($formLines);
 @endphp
 <div class="d-flex justify-content-between align-items-center mb-3">
@@ -36,7 +36,7 @@
         </div>
         <div class="table-responsive mt-4">
             <table class="table table-sm table-bordered align-middle" id="invoiceLines">
-                <thead><tr><th style="width:32px">No</th><th style="min-width:220px">Nama Barang</th><th style="width:150px">No. Batch</th><th>Jenis Harga</th><th style="width:80px">Qty</th><th style="width:80px">Satuan</th><th style="width:130px">Harga Satuan</th><th style="width:110px">Diskon</th><th style="width:110px">Pajak</th><th style="width:40px"></th></tr></thead>
+                <thead><tr><th style="width:32px">No</th><th style="min-width:220px">Nama Barang</th><th style="width:150px">No. Batch</th><th>Jenis Harga</th><th style="width:80px">Qty</th><th style="width:80px">Satuan</th><th style="width:130px">Harga Satuan</th><th style="width:140px">Subtotal</th><th style="width:40px"></th></tr></thead>
                 <tbody>
                     @foreach($formLines as $index => $line)
                     <tr>
@@ -47,8 +47,7 @@
                         <td><input name="items[{{ $index }}][quantity]" type="number" inputmode="decimal" step=".001" min=".001" value="{{ format_quantity_input($line['quantity'] ?? 1) }}" class="form-control form-control-sm" required></td>
                         <td><input name="items[{{ $index }}][unit]" class="form-control form-control-sm" value="{{ $line['unit'] ?? 'pcs' }}"></td>
                         <td><input name="items[{{ $index }}][unit_price]" type="number" inputmode="decimal" step=".01" min="0" value="{{ $line['unit_price'] ?? 0 }}" class="form-control form-control-sm" required></td>
-                        <td><input name="items[{{ $index }}][discount]" type="number" inputmode="decimal" step=".01" min="0" value="{{ $line['discount'] ?? 0 }}" class="form-control form-control-sm"></td>
-                        <td><input name="items[{{ $index }}][tax]" type="number" inputmode="decimal" step=".01" min="0" value="{{ $line['tax'] ?? 0 }}" class="form-control form-control-sm"></td>
+                        <td class="text-end line-subtotal">Rp 0</td>
                         <td><button type="button" class="btn btn-sm btn-outline-danger remove-line" @disabled(count($formLines) < 2)>×</button></td>
                     </tr>
                     @endforeach
@@ -93,7 +92,7 @@ function filterDoctors(){
 }
 $(customerSelect).on('change',filterDoctors);filterDoctors();
 document.getElementById('addInvoiceLine').onclick=()=>{
- const row=document.createElement('tr');row.innerHTML=`<td class="line-no text-center"></td><td><select name="items[${invoiceLine}][item_id]" class="form-select form-select-sm item-select" required>${itemOptions}</select><input name="items[${invoiceLine}][description]" type="hidden"></td><td><input name="items[${invoiceLine}][batch_no]" class="form-control form-control-sm" placeholder="No. batch"></td><td><select class="form-select form-select-sm price-type"><option value="1">Harga Jual 1</option><option value="2">Harga Jual 2</option></select></td><td><input name="items[${invoiceLine}][quantity]" type="number" inputmode="decimal" step=".001" min=".001" value="1" class="form-control form-control-sm" required></td><td><input name="items[${invoiceLine}][unit]" class="form-control form-control-sm" value="pcs"></td><td><input name="items[${invoiceLine}][unit_price]" type="number" inputmode="decimal" step=".01" min="0" value="0" class="form-control form-control-sm" required></td><td><input name="items[${invoiceLine}][discount]" type="number" inputmode="decimal" step=".01" min="0" value="0" class="form-control form-control-sm"></td><td><input name="items[${invoiceLine}][tax]" type="number" inputmode="decimal" step=".01" min="0" value="0" class="form-control form-control-sm"></td><td><button type="button" class="btn btn-sm btn-danger remove">×</button></td>`;
+ const row=document.createElement('tr');row.innerHTML=`<td class="line-no text-center"></td><td><select name="items[${invoiceLine}][item_id]" class="form-select form-select-sm item-select" required>${itemOptions}</select><input name="items[${invoiceLine}][description]" type="hidden"></td><td><input name="items[${invoiceLine}][batch_no]" class="form-control form-control-sm" placeholder="No. batch"></td><td><select class="form-select form-select-sm price-type"><option value="1">Harga Jual 1</option><option value="2">Harga Jual 2</option></select></td><td><input name="items[${invoiceLine}][quantity]" type="number" inputmode="decimal" step=".001" min=".001" value="1" class="form-control form-control-sm" required></td><td><input name="items[${invoiceLine}][unit]" class="form-control form-control-sm" value="pcs"></td><td><input name="items[${invoiceLine}][unit_price]" type="number" inputmode="decimal" step=".01" min="0" value="0" class="form-control form-control-sm" required></td><td class="text-end line-subtotal">Rp 0</td><td><button type="button" class="btn btn-sm btn-danger remove">×</button></td>`;
  document.querySelector('#invoiceLines tbody').append(row);row.querySelector('.remove').onclick=()=>{row.remove();renumberLines();calculateInvoice();};invoiceLine++;renumberLines();calculateInvoice();
 };
 document.querySelectorAll('.remove-line').forEach(button=>button.addEventListener('click',()=>{if(document.querySelectorAll('#invoiceLines tbody tr').length>1){button.closest('tr').remove();renumberLines();calculateInvoice()}}));
@@ -111,9 +110,9 @@ function calculateInvoice(){
  document.querySelectorAll('#invoiceLines tbody tr').forEach(row=>{
   const qty=parseFloat(row.querySelector('input[name$="[quantity]"]')?.value)||0;
   const price=parseFloat(row.querySelector('input[name$="[unit_price]"]')?.value)||0;
-  const discount=parseFloat(row.querySelector('input[name$="[discount]"]')?.value)||0;
-  const tax=parseFloat(row.querySelector('input[name$="[tax]"]')?.value)||0;
-  subtotal+=(qty*price)-discount+tax;
+  const lineSubtotal=qty*price;
+  row.querySelector('.line-subtotal').textContent=formatRupiah(lineSubtotal);
+  subtotal+=lineSubtotal;
  });
  const discountPercent=parseFloat(document.querySelector('[name="discount_percent"]')?.value)||0;
  const invoiceDiscount=roundMoney(subtotal*discountPercent/100);
