@@ -358,11 +358,13 @@
 @push('styles')
 <style>
     .modal-xxl { max-width: 95vw; }
-    #modalNota .modal-content > .row { flex: 1 1 auto; min-height: 0; }
-    #modalNota .modal-content > .row > .col-lg-9 { display: flex; min-height: 0; }
-    #modalNota #frmNota { display: flex; flex: 1 1 auto; flex-direction: column; min-height: 0; }
-    #modalNota #frmNota .modal-body { min-height: 0; overflow-y: auto; }
-    #modalNota .cash-summary-panel { max-height: 100%; overflow-y: auto; }
+    #modalNota .modal-dialog { height: calc(100% - var(--bs-modal-margin) * 2); }
+    #modalNota .modal-content { height: 100%; max-height: 100%; }
+    #modalNota .modal-content > .row { flex: 1 1 auto; height: 100%; min-height: 0; overflow: hidden; }
+    #modalNota .modal-content > .row > .col-lg-9 { display: flex; width: 75%; min-width: 0; min-height: 0; }
+    #modalNota #frmNota { display: flex; flex: 1 1 auto; flex-direction: column; width: 100%; min-width: 0; height: 100%; min-height: 0; }
+    #modalNota #frmNota .modal-body { flex: 1 1 0; width: 100%; height: 0; min-width: 0; min-height: 0; overflow-y: auto; }
+    #modalNota .cash-summary-panel { min-width: 0; max-height: 100%; overflow-y: auto; }
     .card-info.card-outline { border-top: 3px solid #0dcaf0; }
     .cash-detail-heading { margin: 24px 0 12px; }
     .cash-detail-table { margin-bottom: 0; vertical-align: middle; }
@@ -382,6 +384,11 @@
     .cash-summary-total strong { margin-top: 4px; color: #0d6efd; font-size: 21px; }
     .cash-summary-help { margin-top: 14px; color: #64748b; font-size: 12px; }
     @media (max-width: 991.98px) {
+        #modalNota .modal-content > .row { overflow-y: auto; }
+        #modalNota .modal-content > .row > .col-lg-9 { display: block; width: 100%; min-height: auto; }
+        #modalNota #frmNota { display: block; height: auto; min-height: auto; }
+        #modalNota #frmNota .modal-body { height: auto; overflow: visible; }
+        #modalNota .cash-summary-panel { max-height: none; overflow: visible; }
         .cash-summary-panel { border-top: 1px solid #e7eaec; border-left: 0; }
     }
 </style>
