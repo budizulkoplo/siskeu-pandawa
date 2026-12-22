@@ -31,8 +31,9 @@
                 @endforeach
             </select></div>
             <div class="col-md-3"><label class="form-label">Metode Pembayaran *</label><select name="payment_method" id="paymentMethod" class="form-select form-select-sm" required><option value="cash" @selected(old('payment_method', $editing ? $invoice->payment_method : 'cash') === 'cash')>Cash</option><option value="tempo" @selected(old('payment_method', $editing ? $invoice->payment_method : 'cash') === 'tempo')>Tempo</option></select></div>
-            <div class="col-md-3" id="dueDateGroup"><label class="form-label">Tanggal Jatuh Tempo *</label><input name="due_date" type="date" class="form-control form-control-sm" value="{{ old('due_date', $editing ? $invoice->due_date?->toDateString() : '') }}"></div>
+            <div class="col-md-3"><label class="form-label">Tanggal Jatuh Tempo</label><input name="due_date" type="date" class="form-control form-control-sm" value="{{ old('due_date', $editing ? $invoice->due_date?->toDateString() : '') }}"></div>
             <div class="col-md-6"><label class="form-label">Rekening / Kas</label><select name="financial_account_id" class="form-select form-select-sm"><option value="">Pilih rekening</option>@foreach($accounts as $account)<option value="{{ $account->id }}" @selected((string) old('financial_account_id', $editing ? $invoice->financial_account_id : '') === (string) $account->id)>{{ $account->bank_name ?: $account->name }}{{ $account->account_number ? ' - '.$account->account_number : '' }}</option>@endforeach</select></div>
+            <div class="col-md-3"><label class="form-label">Sales</label><input name="sales" maxlength="150" class="form-control form-control-sm" value="{{ old('sales', $editing ? $invoice->sales : '') }}"></div>
         </div>
         <div class="table-responsive mt-4">
             <table class="table table-sm table-bordered align-middle" id="invoiceLines">
@@ -78,11 +79,6 @@
 <script>
 let invoiceLine={{ count($formLines) }};
 const itemOptions=`<option value="">Pilih barang</option>@foreach($items as $item)<option value="{{ $item->id }}" data-name="{{ $item->name }}" data-unit="{{ $item->unit }}" data-price1="{{ $item->sale_price }}" data-price2="{{ $item->sale_price_2 }}">{{ $item->code }} - {{ $item->name }}</option>@endforeach`;
-const methodSelect=document.getElementById('paymentMethod');
-const dueDateGroup=document.getElementById('dueDateGroup');
-const dueDateInput=document.querySelector('[name="due_date"]');
-function updatePaymentFields(){const tempo=methodSelect.value==='tempo';dueDateGroup.hidden=!tempo;dueDateInput.required=tempo}
-methodSelect.addEventListener('change',updatePaymentFields);updatePaymentFields();
 const customerSelect=document.getElementById('customerId'),doctorSelect=document.getElementById('doctorId');
 function filterDoctors(){
  const customerId=customerSelect.value;
