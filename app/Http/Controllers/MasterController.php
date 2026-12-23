@@ -20,6 +20,9 @@ use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
+use PhpOffice\PhpSpreadsheet\Cell\DataType;
+use PhpOffice\PhpSpreadsheet\Spreadsheet;
+use PhpOffice\PhpSpreadsheet\Writer\Xlsx;
 
 class MasterController extends Controller
 {
@@ -53,6 +56,70 @@ class MasterController extends Controller
         }
 
         return view('master.index', compact('type', 'data'));
+    }
+
+    public function exportBarang()
+    {
+        $items = Item::with(['category', 'supplier'])->latest()->get();
+        $spreadsheet = new Spreadsheet();
+        $sheet = $spreadsheet->getActiveSheet();
+        $sheet->setTitle('Master Barang');
+        $sheet->fromArray([[
+            'No.',
+            'Kode Barang',
+            'Nama Barang',
+            'Kategori',
+            'Supplier',
+            'Satuan',
+            'Harga Beli (Rp)',
+            'Harga Jual 1 (Rp)',
+            'Harga Jual 2 (Rp)',
+            'Stok Minimum',
+            'Status',
+        ]], null, 'A1');
+
+        foreach ($items as $index => $item) {
+            $row = $index + 2;
+            $sheet->fromArray([[
+                $index + 1,
+                $item->code,
+                $item->name,
+                $item->category?->name ?? '-',
+                $item->supplier?->name ?? '-',
+                $item->unit,
+                (float) $item->purchase_price,
+                (float) $item->sale_price,
+                (float) $item->sale_price_2,
+                (float) $item->minimum_stock,
+                $item->is_active ? 'Aktif' : 'Nonaktif',
+            ]], null, 'A'.$row);
+            foreach ([
+                'B' => $item->code,
+                'C' => $item->name,
+                'D' => $item->category?->name ?? '-',
+                'E' => $item->supplier?->name ?? '-',
+                'F' => $item->unit,
+                'K' => $item->is_active ? 'Aktif' : 'Nonaktif',
+            ] as $column => $value) {
+                $sheet->setCellValueExplicit($column.$row, (string) $value, DataType::TYPE_STRING);
+            }
+        }
+
+        $lastRow = max(1, $items->count() + 1);
+        $sheet->getStyle('A1:K1')->getFont()->setBold(true);
+        $sheet->getStyle('G2:I'.max(2, $lastRow))->getNumberFormat()->setFormatCode('"Rp" #,##0;[Red]-"Rp" #,##0');
+        $sheet->getStyle('J2:J'.max(2, $lastRow))->getNumberFormat()->setFormatCode('#,##0.###');
+        $sheet->freezePane('A2');
+        $sheet->setAutoFilter('A1:K'.$lastRow);
+        foreach (range('A', 'K') as $column) {
+            $sheet->getColumnDimension($column)->setAutoSize(true);
+        }
+
+        return response()->streamDownload(function () use ($spreadsheet) {
+            (new Xlsx($spreadsheet))->save('php://output');
+        }, 'master-barang-'.now()->format('YmdHis').'.xlsx', [
+            'Content-Type' => 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+        ]);
     }
 
     public function store(Request $request, string $type, AuditService $audit)

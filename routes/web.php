@@ -28,6 +28,7 @@ Route::middleware('auth')->group(function () {
     Route::get('/dashboard', [DashboardController::class, 'index'])->name('dashboard');
 
     Route::prefix('master')->name('master.')->group(function () {
+        Route::get('/barang/export', [MasterController::class, 'exportBarang'])->name('barang.export');
         foreach (['users', 'coa', 'kategori', 'lokasi', 'barang', 'supplier', 'customer', 'doctor', 'pegawai', 'rekening', 'erp'] as $type) {
             Route::get("/{$type}", [MasterController::class, 'index'])->defaults('type', $type)->name($type);
             Route::post("/{$type}", [MasterController::class, 'store'])->defaults('type', $type)->name("{$type}.store");

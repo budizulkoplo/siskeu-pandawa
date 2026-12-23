@@ -43,6 +43,11 @@
         <div class="card card-info card-outline mb-4">
             <div class="card-header pt-1 pb-1">
                 <div class="card-tools">
+                    @if($type === 'barang')
+                        <a href="{{ route('master.barang.export') }}" class="btn btn-sm btn-outline-success">
+                            <i class="bi bi-file-earmark-excel"></i> Unduh Excel
+                        </a>
+                    @endif
                     <button type="button" class="btn btn-sm btn-primary" id="btnAddMaster">
                         <i class="bi bi-plus-circle"></i> Tambah {{ $label }}
                     </button>
