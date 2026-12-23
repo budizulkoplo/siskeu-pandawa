@@ -11,6 +11,9 @@ use App\Services\InventoryService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
+use PhpOffice\PhpSpreadsheet\Cell\DataType;
+use PhpOffice\PhpSpreadsheet\Spreadsheet;
+use PhpOffice\PhpSpreadsheet\Writer\Xlsx;
 
 class StockOpnameController extends Controller
 {
@@ -80,6 +83,76 @@ class StockOpnameController extends Controller
             'items' => fn ($query) => $query->whereIn('item_id', $visibleItemIds)->with('item')->orderBy('item_id'),
         ]);
         return view('stock-opname.show', compact('stockOpname'));
+    }
+
+    public function export(StockOpname $stockOpname)
+    {
+        $visibleItemIds = $this->visibleItemIds($stockOpname);
+        $stockOpname->load([
+            'location',
+            'items' => fn ($query) => $query->whereIn('item_id', $visibleItemIds)->with('item')->orderBy('item_id'),
+        ]);
+
+        $spreadsheet = new Spreadsheet();
+        $sheet = $spreadsheet->getActiveSheet();
+        $sheet->setTitle('Stok Opname');
+        $sheet->fromArray([
+            ['No.', 'Kode Barang', 'Barang', 'Satuan', 'Harga Beli (Rp)', 'Stok Sistem', 'Nilai Stok Sistem (Rp)', 'Jumlah Aktual', 'Selisih', 'Nilai Selisih (Rp)'],
+        ], null, 'A1');
+
+        $rows = [];
+        foreach ($stockOpname->items as $index => $line) {
+            $unitPrice = (float) ($line->item?->purchase_price ?? 0);
+            $difference = $line->actual_quantity === null
+                ? null
+                : (float) $line->actual_quantity - (float) $line->system_quantity;
+            $rows[] = [
+                $index + 1,
+                null,
+                null,
+                null,
+                $unitPrice,
+                (float) $line->system_quantity,
+                (float) $line->system_quantity * $unitPrice,
+                $line->actual_quantity === null ? null : (float) $line->actual_quantity,
+                $difference,
+                $difference === null ? null : $difference * $unitPrice,
+            ];
+        }
+        if ($rows !== []) {
+            $sheet->fromArray($rows, null, 'A2');
+            foreach ($stockOpname->items as $index => $line) {
+                $row = $index + 2;
+                $sheet->setCellValueExplicit('B'.$row, (string) ($line->item?->code ?? '-'), DataType::TYPE_STRING);
+                $sheet->setCellValueExplicit('C'.$row, (string) ($line->item?->name ?? 'Barang tidak tersedia'), DataType::TYPE_STRING);
+                $sheet->setCellValueExplicit('D'.$row, (string) ($line->item?->unit ?? '-'), DataType::TYPE_STRING);
+            }
+            $totalRow = count($rows) + 2;
+            $sheet->setCellValue('F'.$totalRow, 'Total');
+            $sheet->setCellValue('G'.$totalRow, '=SUM(G2:G'.($totalRow - 1).')');
+            $sheet->setCellValue('J'.$totalRow, '=SUM(J2:J'.($totalRow - 1).')');
+            $sheet->getStyle('F'.$totalRow.':J'.$totalRow)->getFont()->setBold(true);
+        }
+
+        $lastDataRow = count($rows) + 1;
+        $formatLastRow = max(2, $lastDataRow);
+        $sheet->getStyle('A1:J1')->getFont()->setBold(true);
+        $sheet->getStyle('E2:E'.$formatLastRow)->getNumberFormat()->setFormatCode('"Rp" #,##0;[Red]-"Rp" #,##0');
+        $sheet->getStyle('G2:G'.max($formatLastRow, count($rows) + 2))->getNumberFormat()->setFormatCode('"Rp" #,##0;[Red]-"Rp" #,##0');
+        $sheet->getStyle('J2:J'.max($formatLastRow, count($rows) + 2))->getNumberFormat()->setFormatCode('"Rp" #,##0;[Red]-"Rp" #,##0');
+        $sheet->getStyle('F2:F'.$formatLastRow)->getNumberFormat()->setFormatCode('#,##0.###');
+        $sheet->getStyle('H2:I'.$formatLastRow)->getNumberFormat()->setFormatCode('#,##0.###');
+        $sheet->freezePane('A2');
+        $sheet->setAutoFilter('A1:J'.$lastDataRow);
+        foreach (range('A', 'J') as $column) {
+            $sheet->getColumnDimension($column)->setAutoSize(true);
+        }
+
+        $filename = 'stok-opname-'.$stockOpname->opname_no.'.xlsx';
+
+        return response()->streamDownload(function () use ($spreadsheet) {
+            (new Xlsx($spreadsheet))->save('php://output');
+        }, $filename, ['Content-Type' => 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet']);
     }
 
     public function searchItems(Request $request, StockOpname $stockOpname)

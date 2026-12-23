@@ -8,6 +8,7 @@
         <div class="text-muted">Periode {{ $stockOpname->opname_date->locale('id')->translatedFormat('F Y') }}</div>
     </div>
     <div class="d-flex align-items-center gap-2">
+        <a href="{{ route('stock-opname.export', $stockOpname) }}" class="btn btn-outline-success"><i class="bi bi-file-earmark-excel"></i> Export Excel</a>
         <span class="badge {{ $stockOpname->status === 'closed' ? 'text-bg-success' : 'text-bg-warning' }}">{{ $stockOpname->status === 'closed' ? 'Selesai' : 'Berjalan' }}</span>
         @if($stockOpname->status !== 'closed')
             <form id="close-opname-form" method="POST" action="{{ route('stock-opname.close', $stockOpname) }}" onsubmit="return confirm('Finalisasi dan sesuaikan stok dengan jumlah aktual?')">@csrf @method('PUT')<button class="btn btn-success"><i class="bi bi-check2-circle"></i> Selesaikan Opname</button></form>
@@ -39,19 +40,21 @@
     </div>
     <div class="table-responsive">
         <table class="table table-sm table-hover table-bordered align-middle mb-0">
-            <thead class="table-light"><tr><th style="width:55px" class="text-center">No.</th><th>Barang</th><th style="width:110px">Satuan</th><th class="text-end" style="width:150px">Stok Sistem</th><th style="width:200px">Jumlah Aktual</th><th class="text-end" style="width:150px">Selisih</th></tr></thead>
+            <thead class="table-light"><tr><th style="width:55px" class="text-center">No.</th><th>Barang</th><th style="width:90px">Satuan</th><th class="text-end" style="width:115px">Stok Sistem</th><th class="text-end" style="width:155px">Nilai Stok Sistem</th><th style="width:155px">Jumlah Aktual</th><th class="text-end" style="width:110px">Selisih</th><th class="text-end" style="width:155px">Nilai Selisih</th></tr></thead>
             <tbody>
             @forelse($stockOpname->items as $index => $line)
-                    <tr data-item-id="{{ $line->item_id }}" data-system="{{ $line->system_quantity }}">
+                    <tr data-item-id="{{ $line->item_id }}" data-system="{{ $line->system_quantity }}" data-price="{{ $line->item?->purchase_price ?? 0 }}">
                         <td class="text-center text-muted">{{ $index + 1 }}</td>
                         <td>{{ $line->item?->code }} {{ $line->item?->name ?? 'Barang tidak tersedia' }} @if($line->is_manual)<span class="badge text-bg-info ms-1">Manual</span>@endif</td>
                         <td>{{ $line->item?->unit ?? '-' }}</td>
                         <td class="text-end">{{ format_quantity($line->system_quantity) }}</td>
+                        <td class="text-end">{{ format_rupiah((float) $line->system_quantity * (float) ($line->item?->purchase_price ?? 0)) }}</td>
                         <td><input type="number" min="0" step="1" inputmode="numeric" class="form-control actual" value="{{ $line->actual_quantity !== null ? (int) $line->actual_quantity : '' }}" data-save-url="{{ route('stock-opname.actual', $stockOpname) }}" aria-label="Jumlah aktual {{ $line->item?->name }}" {{ $stockOpname->status === 'closed' ? 'disabled' : '' }}></td>
                         <td class="text-end difference">-</td>
+                        <td class="text-end difference-value">-</td>
                     </tr>
             @empty
-                <tr><td colspan="6" class="text-center text-muted py-4">Belum ada barang dengan riwayat stok di gudang ini. Cari dan tambahkan barang secara manual jika diperlukan.</td></tr>
+                <tr><td colspan="8" class="text-center text-muted py-4">Belum ada barang dengan riwayat stok di gudang ini. Cari dan tambahkan barang secara manual jika diperlukan.</td></tr>
             @endforelse
             </tbody>
         </table>
@@ -168,14 +171,26 @@
         error(message) { this.show('error', message); }
     };
     const numberText = value => Number(value).toLocaleString('id-ID', {maximumFractionDigits: 3});
+    const rupiahText = value => `Rp ${Math.round(value).toLocaleString('id-ID')}`;
     const updateDifference = input => {
         const row = input.closest('tr');
         const cell = row.querySelector('.difference');
-        if (input.value === '') { cell.textContent = '-'; cell.classList.remove('text-danger','text-success'); return; }
+        const valueCell = row.querySelector('.difference-value');
+        if (input.value === '') {
+            cell.textContent = '-';
+            valueCell.textContent = '-';
+            cell.classList.remove('text-danger','text-success');
+            valueCell.classList.remove('text-danger','text-success');
+            return;
+        }
         const difference = Number(input.value) - Number(row.dataset.system);
+        const differenceValue = difference * Number(row.dataset.price);
         cell.textContent = numberText(difference);
+        valueCell.textContent = rupiahText(differenceValue);
         cell.classList.toggle('text-danger', difference < 0);
         cell.classList.toggle('text-success', difference > 0);
+        valueCell.classList.toggle('text-danger', differenceValue < 0);
+        valueCell.classList.toggle('text-success', differenceValue > 0);
     };
     const stateFor = input => {
         if (!states.has(input)) states.set(input, {timer: null, inFlight: null, saved: input.value});
