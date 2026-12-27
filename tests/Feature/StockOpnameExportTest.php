@@ -81,6 +81,8 @@ class StockOpnameExportTest extends TestCase
             'unit' => 'pcs',
             'purchase_price' => 100,
         ]);
+        $this->createMovement($item->id, $location->id, 'opening_balance', 'in', 8, '2026-12-01 09:00:00');
+        $this->createMovement($item->id, $location->id, 'invoice_usage', 'out', 5, '2026-12-15 09:00:00');
         $opname = StockOpname::create([
             'opname_no' => 'SO-EXPORT-TEST',
             'location_id' => $location->id,
@@ -101,6 +103,8 @@ class StockOpnameExportTest extends TestCase
             ->assertOk()
             ->assertSee('Stok Awal Konsi')
             ->assertSee('Pemakaian')
+            ->assertSee('stockOpnameTable')
+            ->assertSee('paging: false')
             ->assertSee('Nilai Stok Sistem')
             ->assertSee('Rp 300')
             ->assertSee('Nilai Selisih');

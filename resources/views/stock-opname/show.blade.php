@@ -39,7 +39,7 @@
         @endif
     </div>
     <div class="table-responsive">
-        <table class="table table-sm table-hover table-bordered align-middle mb-0">
+        <table id="stockOpnameTable" class="table table-sm table-hover table-bordered align-middle mb-0">
             <thead class="table-light"><tr><th style="width:55px" class="text-center">No.</th><th>Barang</th><th style="width:90px">Satuan</th><th class="text-end" style="width:125px">Stok Awal Konsi</th><th class="text-end" style="width:115px">Pemakaian</th><th class="text-end" style="width:115px">Stok Sistem</th><th class="text-end" style="width:155px">Nilai Stok Sistem</th><th style="width:155px">Actual Stok</th><th class="text-end" style="width:110px">Selisih</th><th class="text-end" style="width:155px">Nilai Selisih</th></tr></thead>
             <tbody>
             @forelse($stockOpname->items as $index => $line)
@@ -77,6 +77,18 @@
 @push('scripts')
 <script>
 (() => {
+    new DataTable('#stockOpnameTable', {
+        responsive: true,
+        autoWidth: false,
+        paging: false,
+        lengthChange: false,
+        language: {
+            emptyTable: 'Belum ada data opname.',
+            search: 'Cari:',
+            zeroRecords: 'Data tidak ditemukan'
+        }
+    });
+
     const inputs = [...document.querySelectorAll('.actual')];
     const states = new WeakMap();
     const pending = new Set();

@@ -73,18 +73,14 @@ class StockOpnameController extends Controller
             }
             return $opname;
         });
-        if ($opname->status !== 'closed') {
-            $calculator->refresh($opname);
-        }
+        $this->refreshIfNeeded($opname, $calculator);
 
         return redirect()->route('stock-opname.show', $opname)->with('success', 'Stok opname gudang untuk periode tersebut siap diinput.');
     }
 
     public function show(StockOpname $stockOpname, StockOpnameCalculator $calculator)
     {
-        if ($stockOpname->status !== 'closed') {
-            $calculator->refresh($stockOpname);
-        }
+        $this->refreshIfNeeded($stockOpname, $calculator);
         $visibleItemIds = $this->visibleItemIds($stockOpname);
         $stockOpname->load([
             'location',
@@ -93,8 +89,9 @@ class StockOpnameController extends Controller
         return view('stock-opname.show', compact('stockOpname'));
     }
 
-    public function export(StockOpname $stockOpname)
+    public function export(StockOpname $stockOpname, StockOpnameCalculator $calculator)
     {
+        $this->refreshIfNeeded($stockOpname, $calculator);
         $visibleItemIds = $this->visibleItemIds($stockOpname);
         $stockOpname->load([
             'location',
@@ -260,6 +257,13 @@ class StockOpnameController extends Controller
                     ->orWhereNotNull('actual_quantity');
             })
             ->select('item_id');
+    }
+
+    private function refreshIfNeeded(StockOpname $stockOpname, StockOpnameCalculator $calculator): void
+    {
+        if ($stockOpname->status !== 'closed' || $stockOpname->items()->whereNull('calculated_at')->exists()) {
+            $calculator->refresh($stockOpname);
+        }
     }
 
     public function close(StockOpname $stockOpname, StockOpnameCalculator $calculator)

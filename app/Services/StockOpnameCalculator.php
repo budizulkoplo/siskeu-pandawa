@@ -61,6 +61,8 @@ class StockOpnameCalculator
             ->get()
             ->groupBy('item_id');
 
+        $calculatedAt = now();
+        $updates = [];
         foreach ($lines as $line) {
             $itemMovements = $movements->get($line->item_id, collect());
             $incomingThroughPrevious = $this->incomingThrough($itemMovements, $previousEnd);
@@ -80,11 +82,27 @@ class StockOpnameCalculator
                 $usage = $this->usageBetween($itemMovements, null, $periodEnd);
             }
 
-            $line->update([
+            $updates[] = [
+                'id' => $line->id,
+                'stock_opname_id' => $line->stock_opname_id,
+                'item_id' => $line->item_id,
                 'opening_quantity' => $opening,
                 'usage_quantity' => $usage,
                 'system_quantity' => $opening - $usage,
-            ]);
+                'actual_quantity' => $line->actual_quantity,
+                'is_manual' => $line->is_manual,
+                'calculated_at' => $calculatedAt,
+                'created_at' => $line->created_at,
+                'updated_at' => $calculatedAt,
+            ];
+        }
+
+        foreach (array_chunk($updates, 500) as $chunk) {
+            DB::table('stock_opname_items')->upsert(
+                $chunk,
+                ['id'],
+                ['opening_quantity', 'usage_quantity', 'system_quantity', 'calculated_at', 'updated_at']
+            );
         }
     }
 
