@@ -8,6 +8,7 @@ use App\Models\Location;
 use App\Models\StockOpname;
 use App\Models\StockOpnameItem;
 use App\Services\InventoryService;
+use App\Services\StockOpnameCalculator;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
@@ -34,7 +35,7 @@ class StockOpnameController extends Controller
         return view('stock-opname.index', compact('availableLocations', 'opnames', 'month', 'year'));
     }
 
-    public function store(Request $request)
+    public function store(Request $request, StockOpnameCalculator $calculator)
     {
         $validated = $request->validate([
             'location_id' => 'required|exists:locations,id',
@@ -60,23 +61,30 @@ class StockOpnameController extends Controller
             $items = Item::whereIn('id', $this->trackedItemIds($opname->location_id))
                 ->orderBy('name')
                 ->get();
-            $stocks = ItemStock::where('location_id', $opname->location_id)->pluck('quantity', 'item_id');
             foreach ($items as $item) {
                 StockOpnameItem::create([
                     'stock_opname_id' => $opname->id,
                     'item_id' => $item->id,
-                    'system_quantity' => $stocks[$item->id] ?? 0,
+                    'opening_quantity' => 0,
+                    'usage_quantity' => 0,
+                    'system_quantity' => 0,
                     'actual_quantity' => null,
                 ]);
             }
             return $opname;
         });
+        if ($opname->status !== 'closed') {
+            $calculator->refresh($opname);
+        }
 
         return redirect()->route('stock-opname.show', $opname)->with('success', 'Stok opname gudang untuk periode tersebut siap diinput.');
     }
 
-    public function show(StockOpname $stockOpname)
+    public function show(StockOpname $stockOpname, StockOpnameCalculator $calculator)
     {
+        if ($stockOpname->status !== 'closed') {
+            $calculator->refresh($stockOpname);
+        }
         $visibleItemIds = $this->visibleItemIds($stockOpname);
         $stockOpname->load([
             'location',
@@ -97,7 +105,7 @@ class StockOpnameController extends Controller
         $sheet = $spreadsheet->getActiveSheet();
         $sheet->setTitle('Stok Opname');
         $sheet->fromArray([
-            ['No.', 'Kode Barang', 'Barang', 'Satuan', 'Harga Beli (Rp)', 'Stok Sistem', 'Nilai Stok Sistem (Rp)', 'Jumlah Aktual', 'Selisih', 'Nilai Selisih (Rp)'],
+            ['No.', 'Kode Barang', 'Barang', 'Satuan', 'Harga Beli (Rp)', 'Stok Awal Konsi', 'Pemakaian', 'Stok Sistem', 'Nilai Stok Sistem (Rp)', 'Actual Stok', 'Selisih', 'Nilai Selisih (Rp)'],
         ], null, 'A1');
 
         $rows = [];
@@ -112,6 +120,8 @@ class StockOpnameController extends Controller
                 null,
                 null,
                 $unitPrice,
+                (float) $line->opening_quantity,
+                (float) $line->usage_quantity,
                 (float) $line->system_quantity,
                 (float) $line->system_quantity * $unitPrice,
                 $line->actual_quantity === null ? null : (float) $line->actual_quantity,
@@ -128,23 +138,24 @@ class StockOpnameController extends Controller
                 $sheet->setCellValueExplicit('D'.$row, (string) ($line->item?->unit ?? '-'), DataType::TYPE_STRING);
             }
             $totalRow = count($rows) + 2;
-            $sheet->setCellValue('F'.$totalRow, 'Total');
-            $sheet->setCellValue('G'.$totalRow, '=SUM(G2:G'.($totalRow - 1).')');
-            $sheet->setCellValue('J'.$totalRow, '=SUM(J2:J'.($totalRow - 1).')');
-            $sheet->getStyle('F'.$totalRow.':J'.$totalRow)->getFont()->setBold(true);
+            $sheet->setCellValue('E'.$totalRow, 'Total');
+            foreach (['F', 'G', 'H', 'I', 'J', 'K', 'L'] as $column) {
+                $sheet->setCellValue($column.$totalRow, '=SUM('.$column.'2:'.$column.($totalRow - 1).')');
+            }
+            $sheet->getStyle('E'.$totalRow.':L'.$totalRow)->getFont()->setBold(true);
         }
 
         $lastDataRow = count($rows) + 1;
         $formatLastRow = max(2, $lastDataRow);
-        $sheet->getStyle('A1:J1')->getFont()->setBold(true);
+        $sheet->getStyle('A1:L1')->getFont()->setBold(true);
         $sheet->getStyle('E2:E'.$formatLastRow)->getNumberFormat()->setFormatCode('"Rp" #,##0;[Red]-"Rp" #,##0');
-        $sheet->getStyle('G2:G'.max($formatLastRow, count($rows) + 2))->getNumberFormat()->setFormatCode('"Rp" #,##0;[Red]-"Rp" #,##0');
-        $sheet->getStyle('J2:J'.max($formatLastRow, count($rows) + 2))->getNumberFormat()->setFormatCode('"Rp" #,##0;[Red]-"Rp" #,##0');
-        $sheet->getStyle('F2:F'.$formatLastRow)->getNumberFormat()->setFormatCode('#,##0.###');
-        $sheet->getStyle('H2:I'.$formatLastRow)->getNumberFormat()->setFormatCode('#,##0.###');
+        $sheet->getStyle('I2:I'.max($formatLastRow, count($rows) + 2))->getNumberFormat()->setFormatCode('"Rp" #,##0;[Red]-"Rp" #,##0');
+        $sheet->getStyle('L2:L'.max($formatLastRow, count($rows) + 2))->getNumberFormat()->setFormatCode('"Rp" #,##0;[Red]-"Rp" #,##0');
+        $sheet->getStyle('F2:H'.$formatLastRow)->getNumberFormat()->setFormatCode('#,##0.###');
+        $sheet->getStyle('J2:K'.$formatLastRow)->getNumberFormat()->setFormatCode('#,##0.###');
         $sheet->freezePane('A2');
-        $sheet->setAutoFilter('A1:J'.$lastDataRow);
-        foreach (range('A', 'J') as $column) {
+        $sheet->setAutoFilter('A1:L'.$lastDataRow);
+        foreach (range('A', 'L') as $column) {
             $sheet->getColumnDimension($column)->setAutoSize(true);
         }
 
@@ -173,7 +184,7 @@ class StockOpnameController extends Controller
         return response()->json(['items' => $items]);
     }
 
-    public function addItem(Request $request, StockOpname $stockOpname)
+    public function addItem(Request $request, StockOpname $stockOpname, StockOpnameCalculator $calculator)
     {
         abort_if($stockOpname->status === 'closed', 403);
         $validated = $request->validate([
@@ -188,26 +199,26 @@ class StockOpnameController extends Controller
                 throw ValidationException::withMessages(['item_id' => 'Barang tersebut sudah ada di lembar opname.']);
             }
 
-            $systemQuantity = ItemStock::where('location_id', $lockedOpname->location_id)
-                ->where('item_id', $item->id)
-                ->value('quantity') ?? 0;
             $line = StockOpnameItem::where('stock_opname_id', $lockedOpname->id)
                 ->where('item_id', $item->id)
                 ->first();
 
             if ($line) {
-                $line->update(['system_quantity' => $systemQuantity, 'is_manual' => true]);
+                $line->update(['is_manual' => true]);
                 return;
             }
 
             StockOpnameItem::create([
                 'stock_opname_id' => $lockedOpname->id,
                 'item_id' => $item->id,
-                'system_quantity' => $systemQuantity,
+                'opening_quantity' => 0,
+                'usage_quantity' => 0,
+                'system_quantity' => 0,
                 'actual_quantity' => null,
                 'is_manual' => true,
             ]);
         });
+        $calculator->refresh($stockOpname);
 
         return redirect()->route('stock-opname.show', $stockOpname)
             ->with('success', "{$item->name} ditambahkan ke lembar opname.");
@@ -251,10 +262,11 @@ class StockOpnameController extends Controller
             ->select('item_id');
     }
 
-    public function close(StockOpname $stockOpname)
+    public function close(StockOpname $stockOpname, StockOpnameCalculator $calculator)
     {
         abort_if($stockOpname->status === 'closed', 403);
-        DB::transaction(function () use ($stockOpname) {
+        DB::transaction(function () use ($stockOpname, $calculator) {
+            $calculator->refresh($stockOpname);
             $inventory = app(InventoryService::class);
             foreach ($stockOpname->items()->get() as $line) {
                 if ($line->actual_quantity === null) continue;

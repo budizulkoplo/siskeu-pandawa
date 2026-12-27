@@ -40,21 +40,23 @@
     </div>
     <div class="table-responsive">
         <table class="table table-sm table-hover table-bordered align-middle mb-0">
-            <thead class="table-light"><tr><th style="width:55px" class="text-center">No.</th><th>Barang</th><th style="width:90px">Satuan</th><th class="text-end" style="width:115px">Stok Sistem</th><th class="text-end" style="width:155px">Nilai Stok Sistem</th><th style="width:155px">Jumlah Aktual</th><th class="text-end" style="width:110px">Selisih</th><th class="text-end" style="width:155px">Nilai Selisih</th></tr></thead>
+            <thead class="table-light"><tr><th style="width:55px" class="text-center">No.</th><th>Barang</th><th style="width:90px">Satuan</th><th class="text-end" style="width:125px">Stok Awal Konsi</th><th class="text-end" style="width:115px">Pemakaian</th><th class="text-end" style="width:115px">Stok Sistem</th><th class="text-end" style="width:155px">Nilai Stok Sistem</th><th style="width:155px">Actual Stok</th><th class="text-end" style="width:110px">Selisih</th><th class="text-end" style="width:155px">Nilai Selisih</th></tr></thead>
             <tbody>
             @forelse($stockOpname->items as $index => $line)
                     <tr data-item-id="{{ $line->item_id }}" data-system="{{ $line->system_quantity }}" data-price="{{ $line->item?->purchase_price ?? 0 }}">
                         <td class="text-center text-muted">{{ $index + 1 }}</td>
                         <td>{{ $line->item?->code }} {{ $line->item?->name ?? 'Barang tidak tersedia' }} @if($line->is_manual)<span class="badge text-bg-info ms-1">Manual</span>@endif</td>
                         <td>{{ $line->item?->unit ?? '-' }}</td>
+                        <td class="text-end">{{ format_quantity($line->opening_quantity) }}</td>
+                        <td class="text-end">{{ format_quantity($line->usage_quantity) }}</td>
                         <td class="text-end">{{ format_quantity($line->system_quantity) }}</td>
                         <td class="text-end">{{ format_rupiah((float) $line->system_quantity * (float) ($line->item?->purchase_price ?? 0)) }}</td>
-                        <td><input type="number" min="0" step="1" inputmode="numeric" class="form-control actual" value="{{ $line->actual_quantity !== null ? (int) $line->actual_quantity : '' }}" data-save-url="{{ route('stock-opname.actual', $stockOpname) }}" aria-label="Jumlah aktual {{ $line->item?->name }}" {{ $stockOpname->status === 'closed' ? 'disabled' : '' }}></td>
+                        <td><input type="number" min="0" step="1" inputmode="numeric" class="form-control actual" value="{{ $line->actual_quantity !== null ? (int) $line->actual_quantity : '' }}" data-save-url="{{ route('stock-opname.actual', $stockOpname) }}" aria-label="Actual stok {{ $line->item?->name }}" {{ $stockOpname->status === 'closed' ? 'disabled' : '' }}></td>
                         <td class="text-end difference">-</td>
                         <td class="text-end difference-value">-</td>
                     </tr>
             @empty
-                <tr><td colspan="8" class="text-center text-muted py-4">Belum ada barang dengan riwayat stok di gudang ini. Cari dan tambahkan barang secara manual jika diperlukan.</td></tr>
+                <tr><td colspan="10" class="text-center text-muted py-4">Belum ada barang dengan riwayat stok di gudang ini. Cari dan tambahkan barang secara manual jika diperlukan.</td></tr>
             @endforelse
             </tbody>
         </table>
