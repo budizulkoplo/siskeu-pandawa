@@ -32,6 +32,7 @@ Route::domain(config('mobile.domain'))->name('mobile.')->group(function () {
         Route::get('/izin', [EmployeeMobileController::class, 'leaveRequests'])->name('leave-requests');
         Route::post('/izin', [EmployeeMobileController::class, 'storeLeaveRequest'])->name('leave-requests.store');
         Route::get('/reimbursement', [EmployeeMobileController::class, 'reimbursements'])->name('reimbursements');
+        Route::get('/reimbursement/{claim}/receipt', [EmployeeMobileController::class, 'reimbursementReceipt'])->name('reimbursements.receipt');
         Route::post('/reimbursement', [EmployeeMobileController::class, 'storeReimbursement'])->name('reimbursements.store');
     });
 });
@@ -123,6 +124,8 @@ Route::middleware('auth')->group(function () {
     Route::prefix('reimbursement')->name('reimbursements.')->group(function () {
         Route::get('/', [ReimbursementController::class, 'index'])->name('index');
         Route::post('/', [ReimbursementController::class, 'store'])->name('store');
+        Route::get('/{claim}/receipt', [ReimbursementController::class, 'receipt'])->name('receipt');
+        Route::patch('/{claim}/cancel', [ReimbursementController::class, 'cancel'])->name('cancel');
     });
     Route::prefix('hris')->name('hris.')->group(function () {
         Route::get('/jam-kerja', [HrisController::class, 'workHours'])->name('work-hours');

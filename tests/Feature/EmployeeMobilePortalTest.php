@@ -7,7 +7,9 @@ use App\Models\HrisAttendance;
 use App\Models\ReimbursementClaim;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Facades\Storage;
 use Tests\TestCase;
 
 class EmployeeMobilePortalTest extends TestCase
@@ -35,10 +37,19 @@ class EmployeeMobilePortalTest extends TestCase
             'password' => 'employee-password',
         ])->assertRedirect(route('mobile.dashboard'));
 
-        $this->get(route('mobile.dashboard'))
+        $dashboard = $this->get(route('mobile.dashboard'))
             ->assertOk()
             ->assertSee($employee->name)
-            ->assertSee('Reimbursement');
+            ->assertSee('Reimbursement')
+            ->assertSee('href="/pandawa-mobile.webmanifest"', false)
+            ->assertSee('data-pwa-install', false)
+            ->assertSee('pandawa-mobile-sw.js', false);
+        $this->assertMatchesRegularExpression(
+            '/<button\b(?=[^>]*data-pwa-install)(?![^>]*\shidden(?:\s|>))[^>]*>/',
+            $dashboard->getContent()
+        );
+        $this->assertFileExists(public_path('pandawa-mobile-icons/icon-192.png'));
+        $this->assertFileExists(public_path('pandawa-mobile-icons/icon-512.png'));
 
         $this->post(route('mobile.attendance.check-in'))
             ->assertRedirect(route('mobile.attendance'));
@@ -73,7 +84,8 @@ class EmployeeMobilePortalTest extends TestCase
         ]);
         $this->get(route('mobile.leave-requests'))->assertOk()->assertSee('Keperluan keluarga');
 
-        $this->post(route('mobile.reimbursements.store'), [
+        Storage::fake('private');
+        $reimbursementData = [
             'employee_id' => $otherEmployee->id,
             'expense_date' => today()->toDateString(),
             'payroll_month' => now()->format('Y-m'),
@@ -81,7 +93,17 @@ class EmployeeMobilePortalTest extends TestCase
             'purpose' => 'Transport ke kantor',
             'description' => 'Perjalanan dinas',
             'amount' => '25000',
+        ];
+        $this->post(route('mobile.reimbursements.store'), $reimbursementData)
+            ->assertSessionHasErrors('receipt');
+        $this->post(route('mobile.reimbursements.store'), $reimbursementData + [
+            'receipt' => UploadedFile::fake()->image('receipt.jpg'),
         ])->assertRedirect(route('mobile.reimbursements'));
+        $claim = ReimbursementClaim::query()->where('purpose', 'Transport ke kantor')->firstOrFail();
+        $this->assertNotEmpty($claim->receipt_path);
+        Storage::disk('private')->assertExists($claim->receipt_path);
+        $this->get(route('mobile.reimbursements.receipt', $claim))->assertOk();
+        $this->get(route('mobile.reimbursements'))->assertOk()->assertSee('name="receipt"', false);
         $this->assertDatabaseHas('reimbursement_claims', [
             'employee_id' => $employee->id,
             'purpose' => 'Transport ke kantor',
@@ -115,6 +137,8 @@ class EmployeeMobilePortalTest extends TestCase
     {
         [$user, $employee] = $this->createEmployeeAccount('mobile-owner', 'MOB-OWNER');
         [, $otherEmployee] = $this->createEmployeeAccount('mobile-other', 'MOB-OTHER');
+        Storage::fake('private');
+        $otherReceiptPath = UploadedFile::fake()->image('other-receipt.jpg')->store('reimbursements/receipts', 'private');
         ReimbursementClaim::query()->create([
             'employee_id' => $employee->id,
             'expense_date' => today()->toDateString(),
@@ -134,6 +158,7 @@ class EmployeeMobilePortalTest extends TestCase
             'description' => 'Tidak boleh muncul',
             'amount' => 99999,
             'status' => 'pending',
+            'receipt_path' => $otherReceiptPath,
         ]);
 
         $this->actingAs($user)
@@ -141,6 +166,8 @@ class EmployeeMobilePortalTest extends TestCase
             ->assertOk()
             ->assertSee('Klaim milik saya')
             ->assertDontSee('Klaim rahasia pegawai lain');
+        $otherClaim = ReimbursementClaim::query()->where('employee_id', $otherEmployee->id)->firstOrFail();
+        $this->get(route('mobile.reimbursements.receipt', $otherClaim))->assertNotFound();
     }
 
     private function createEmployeeAccount(string $username, string $employeeNo): array

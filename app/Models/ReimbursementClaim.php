@@ -19,6 +19,7 @@ class ReimbursementClaim extends Model
         'description',
         'amount',
         'receipt_reference',
+        'receipt_path',
         'notes',
         'status',
         'created_by',

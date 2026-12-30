@@ -1,0 +1,26 @@
+{
+    "id": "/",
+    "name": "Pandawa Mobile",
+    "short_name": "Pandawa",
+    "description": "Portal mobile pegawai Pandawa untuk presensi, perizinan, dan reimbursement.",
+    "start_url": "/",
+    "scope": "/",
+    "display": "standalone",
+    "orientation": "portrait",
+    "background_color": "#f3f7fc",
+    "theme_color": "#1359a5",
+    "icons": [
+        {
+            "src": "/pandawa-mobile-icons/icon-192.png",
+            "sizes": "192x192",
+            "type": "image/png",
+            "purpose": "any maskable"
+        },
+        {
+            "src": "/pandawa-mobile-icons/icon-512.png",
+            "sizes": "512x512",
+            "type": "image/png",
+            "purpose": "any maskable"
+        }
+    ]
+}

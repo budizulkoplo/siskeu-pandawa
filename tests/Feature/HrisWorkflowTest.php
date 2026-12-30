@@ -11,6 +11,8 @@ use App\Models\HrisSalaryMaster;
 use App\Models\ReimbursementClaim;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\Storage;
 use Spatie\Permission\Models\Role;
 use Tests\TestCase;
 
@@ -189,18 +191,30 @@ class HrisWorkflowTest extends TestCase
             'generated_by' => $user->id,
         ]);
 
+        Storage::fake('private');
+        $claimData = [
+            'employee_id' => $employee->id,
+            'expense_date' => '2026-01-12',
+            'payroll_month' => '2026-01',
+            'category' => 'Transportasi',
+            'purpose' => 'Perjalanan dinas',
+            'description' => 'Transport ke lokasi customer',
+            'amount' => 125000,
+            'receipt_reference' => 'TRX-001',
+        ];
         $this->actingAs($user)
-            ->post(route('reimbursements.store'), [
-                'employee_id' => $employee->id,
-                'expense_date' => '2026-01-12',
-                'payroll_month' => '2026-01',
-                'category' => 'Transportasi',
-                'purpose' => 'Perjalanan dinas',
-                'description' => 'Transport ke lokasi customer',
-                'amount' => 125000,
-                'receipt_reference' => 'TRX-001',
+            ->from(route('reimbursements.index'))
+            ->post(route('reimbursements.store'), $claimData)
+            ->assertSessionHasErrors('receipt');
+        $this->post(route('reimbursements.store'), $claimData + [
+                'receipt' => UploadedFile::fake()->image('admin-receipt.jpg'),
             ])
             ->assertRedirect(route('reimbursements.index', ['month' => '2026-01']));
+
+        $claim = ReimbursementClaim::query()->where('employee_id', $employee->id)->latest('id')->firstOrFail();
+        $this->assertNotEmpty($claim->receipt_path);
+        Storage::disk('private')->assertExists($claim->receipt_path);
+        $this->get(route('reimbursements.receipt', $claim))->assertOk();
 
         $this->assertDatabaseHas('reimbursement_claims', [
             'employee_id' => $employee->id,

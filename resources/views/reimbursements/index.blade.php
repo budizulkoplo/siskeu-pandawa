@@ -14,7 +14,7 @@
 
     <div class="card card-outline card-primary mb-3">
         <div class="card-header fw-semibold">Input Reimbursement</div>
-        <form method="POST" action="{{ route('reimbursements.store') }}">
+        <form method="POST" action="{{ route('reimbursements.store') }}" enctype="multipart/form-data">
             @csrf
             <div class="card-body">
                 <div class="row g-3">
@@ -64,6 +64,11 @@
                         <input id="receiptReference" name="receipt_reference" class="form-control" maxlength="120" value="{{ old('receipt_reference') }}">
                     </div>
                     <div class="col-md-6">
+                        <label class="form-label" for="receipt">Upload Bukti Nota *</label>
+                        <input id="receipt" type="file" name="receipt" class="form-control" accept="image/jpeg,image/png,application/pdf" required>
+                        <small class="form-text text-muted">Format JPG, PNG, atau PDF; maksimal 5 MB.</small>
+                    </div>
+                    <div class="col-md-6">
                         <label class="form-label" for="claimNotes">Catatan</label>
                         <input id="claimNotes" name="notes" class="form-control" maxlength="2000" value="{{ old('notes') }}">
                     </div>
@@ -105,7 +110,7 @@
         <div class="table-responsive">
             <table id="reimbursementTable" class="table table-sm table-striped table-hover mb-0 align-middle w-100">
                 <thead class="table-light">
-                    <tr><th>No Klaim</th><th>Pegawai</th><th>Tanggal</th><th>Kategori / Keperluan</th><th>Detail</th><th class="text-end">Nominal</th><th>Bukti</th><th>Status</th></tr>
+                    <tr><th>No Klaim</th><th>Pegawai</th><th>Tanggal</th><th>Kategori / Keperluan</th><th>Detail</th><th class="text-end">Nominal</th><th>Bukti</th><th>Status</th><th>Aksi</th></tr>
                 </thead>
                 <tbody>
                     @foreach($claims as $claim)
@@ -116,16 +121,36 @@
                             <td>{{ $claim->category }}<br><small class="text-muted">{{ $claim->purpose }}</small></td>
                             <td>{{ $claim->description }}@if($claim->notes)<br><small class="text-muted">{{ $claim->notes }}</small>@endif</td>
                             <td class="text-end text-nowrap" data-order="{{ $claim->amount }}">Rp {{ number_format((float) $claim->amount, 0, ',', '.') }}</td>
-                            <td>{{ $claim->receipt_reference ?: '-' }}</td>
+                            <td>
+                                @if($claim->receipt_path)
+                                    <a href="{{ route('reimbursements.receipt', $claim) }}">Unduh nota</a>
+                                    @if($claim->receipt_reference)<br><small class="text-muted">{{ $claim->receipt_reference }}</small>@endif
+                                @else
+                                    {{ $claim->receipt_reference ?: '-' }}
+                                @endif
+                            </td>
                             <td>
                                 @if($claim->status === 'paid')
                                     <span class="badge text-bg-success">Sudah Dibayar</span>
                                 @elseif($claim->status === 'rejected')
                                     <span class="badge text-bg-secondary">Dibatalkan</span>
+                                @elseif($claim->status === 'pending')
+                                    <span class="badge text-bg-warning">Menunggu Approval</span>
                                 @elseif(in_array($claim->employee_id, $payrollEmployeeIds, true))
                                     <span class="badge text-bg-primary">Tercatat di Payroll</span>
                                 @else
                                     <span class="badge text-bg-info">Siap Payroll</span>
+                                @endif
+                            </td>
+                            <td class="text-nowrap">
+                                @if($claim->status === 'approved' && ! $claim->paid_at)
+                                    <form method="POST" action="{{ route('reimbursements.cancel', $claim) }}" onsubmit="return confirm('Batalkan approval reimbursement {{ $claim->claim_no }}? Nominalnya akan dikurangi dari payroll jika sudah tercatat.')">
+                                        @csrf
+                                        @method('PATCH')
+                                        <button class="btn btn-sm btn-outline-danger" type="submit">Batalkan Approval</button>
+                                    </form>
+                                @else
+                                    <span class="text-muted">—</span>
                                 @endif
                             </td>
                         </tr>

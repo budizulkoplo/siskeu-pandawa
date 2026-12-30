@@ -4,6 +4,10 @@
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
     <meta name="theme-color" content="#1359a5">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="default">
+    <link rel="manifest" href="/pandawa-mobile.webmanifest">
+    <link rel="apple-touch-icon" href="/pandawa-mobile-icons/icon-192.png">
     <title>@yield('title', 'Pandawa Mobile')</title>
     <style>
         :root{--blue:#1359a5;--blue-dark:#103e77;--blue-soft:#eaf2fc;--ink:#172b45;--muted:#708096;--line:#e4ebf3;--page:#f3f7fc;--white:#fff;--red:#b64049}
@@ -13,6 +17,10 @@
         button,input,select,textarea{font:inherit}
         .mobile-shell{width:min(100%,560px);min-height:100vh;margin:auto;padding-bottom:calc(76px + env(safe-area-inset-bottom));background:var(--page)}
         .mobile-topbar{position:sticky;top:0;z-index:4;display:flex;align-items:center;justify-content:space-between;gap:12px;padding:12px 17px;background:linear-gradient(115deg,var(--blue-dark),#1975c9);color:#fff;box-shadow:0 4px 15px #103e7726}
+        .mobile-topbar-actions{display:flex;align-items:center;gap:7px}.mobile-topbar-actions form{margin:0}
+        .mobile-pwa-install{display:inline-flex;min-height:34px;align-items:center;gap:5px;padding:7px 10px;border:1px solid #ffffff66;border-radius:999px;background:#ffffff1a;color:#fff;font-size:10px;font-weight:bold;white-space:nowrap;cursor:pointer}
+        .mobile-pwa-install svg{width:15px;height:15px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+        .mobile-install-help{padding:10px 16px;background:#eaf2fc;color:#244a76;font-size:11px;line-height:1.5}.mobile-install-help[hidden]{display:none}
         .mobile-brand{display:flex;align-items:center;gap:10px;min-width:0;color:#fff}
         .mobile-brand img{width:38px;height:38px;border-radius:11px;background:#fff;object-fit:contain}
         .mobile-brand strong,.mobile-brand small{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
@@ -56,8 +64,17 @@
                 <img src="{{ asset($mobileSetting?->path_logo ?: 'logo.png') }}" alt="">
                 <span><strong>Pandawa Mobile</strong><small>{{ auth()->user()->name }}</small></span>
             </a>
-            <form method="POST" action="{{ route('mobile.logout') }}">@csrf<button class="mobile-logout" type="submit">Keluar</button></form>
+            <div class="mobile-topbar-actions">
+                <button class="mobile-pwa-install" type="button" data-pwa-install aria-label="Install aplikasi Pandawa Mobile">
+                    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12m0 0 4-4m-4 4-4-4"></path><path d="M5 15v5h14v-5"></path></svg>
+                    <span>Install</span>
+                </button>
+                <form method="POST" action="{{ route('mobile.logout') }}">@csrf<button class="mobile-logout" type="submit">Keluar</button></form>
+            </div>
         </header>
+        <div class="mobile-install-help" data-pwa-install-help role="status" hidden>
+            Pilih menu browser <strong>Tambahkan ke layar utama</strong> atau <strong>Install aplikasi</strong> untuk memasang Pandawa Mobile.
+        </div>
         <section class="mobile-content">
             @if(session('success'))<div class="mobile-alert success" role="status">{{ session('success') }}</div>@endif
             @if(session('error'))<div class="mobile-alert error" role="alert">{{ session('error') }}</div>@endif
@@ -71,5 +88,67 @@
             <a href="{{ route('mobile.reimbursements') }}" class="{{ request()->routeIs('mobile.reimbursements*') ? 'active' : '' }}">Reimbursement</a>
         </nav>
     </main>
+    <script>
+        (function () {
+            const installButton = document.querySelector('[data-pwa-install]');
+            const installHelp = document.querySelector('[data-pwa-install-help]');
+            let deferredInstallPrompt = null;
+
+            function isInstalled() {
+                return window.matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
+            }
+
+            function hideInstallButton() {
+                installButton.hidden = true;
+                installHelp.hidden = true;
+                deferredInstallPrompt = null;
+            }
+
+            if (isInstalled()) {
+                hideInstallButton();
+            }
+
+            window.addEventListener('beforeinstallprompt', function (event) {
+                if (isInstalled()) {
+                    hideInstallButton();
+                    return;
+                }
+
+                event.preventDefault();
+                deferredInstallPrompt = event;
+            });
+
+            installButton.addEventListener('click', async function () {
+                if (!deferredInstallPrompt) {
+                    installHelp.hidden = false;
+                    return;
+                }
+
+                const installPrompt = deferredInstallPrompt;
+                deferredInstallPrompt = null;
+                try {
+                    await installPrompt.prompt();
+                    const choice = await installPrompt.userChoice;
+                    if (choice.outcome === 'accepted') {
+                        hideInstallButton();
+                    } else {
+                        installHelp.hidden = false;
+                    }
+                } catch (error) {
+                    console.error('Prompt instalasi Pandawa Mobile gagal.', error);
+                    installHelp.hidden = false;
+                }
+            });
+
+            window.addEventListener('appinstalled', hideInstallButton);
+
+            if ('serviceWorker' in navigator) {
+                window.addEventListener('load', function () {
+                    navigator.serviceWorker.register('/pandawa-mobile-sw.js', { scope: '/' })
+                        .catch((error) => console.error('Service worker Pandawa Mobile gagal didaftarkan.', error));
+                });
+            }
+        }());
+    </script>
 </body>
 </html>

@@ -13,9 +13,12 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Facades\Storage;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
 use Illuminate\View\View;
+use RuntimeException;
+use Throwable;
 
 class EmployeeMobileController extends Controller
 {
@@ -192,6 +195,14 @@ class EmployeeMobileController extends Controller
         ]);
     }
 
+    public function reimbursementReceipt(Request $request, ReimbursementClaim $claim)
+    {
+        abort_unless((int) $claim->employee_id === (int) $this->employee($request)->id, 404);
+        abort_unless($claim->receipt_path && Storage::disk('private')->exists($claim->receipt_path), 404);
+
+        return Storage::disk('private')->download($claim->receipt_path, basename($claim->receipt_path));
+    }
+
     public function storeReimbursement(Request $request): RedirectResponse
     {
         $validated = $request->validate([
@@ -202,31 +213,47 @@ class EmployeeMobileController extends Controller
             'description' => ['required', 'string', 'max:3000'],
             'amount' => ['required', 'numeric', 'decimal:0,2', 'min:0.01'],
             'receipt_reference' => ['nullable', 'string', 'max:120'],
+            'receipt' => ['required', 'file', 'mimes:jpg,jpeg,png,pdf', 'max:5120'],
             'notes' => ['nullable', 'string', 'max:2000'],
         ]);
         $employee = $this->employee($request);
         $payrollMonth = Carbon::createFromFormat('Y-m', $validated['payroll_month'])->startOfMonth()->toDateString();
 
-        $claim = DB::transaction(function () use ($validated, $employee, $payrollMonth, $request) {
-            $claim = ReimbursementClaim::query()->create([
-                'employee_id' => $employee->id,
-                'expense_date' => $validated['expense_date'],
-                'payroll_month' => $payrollMonth,
-                'category' => $validated['category'],
-                'purpose' => $validated['purpose'],
-                'description' => $validated['description'],
-                'amount' => $validated['amount'],
-                'receipt_reference' => $validated['receipt_reference'] ?? null,
-                'notes' => $validated['notes'] ?? null,
-                'status' => 'pending',
-                'created_by' => $request->user()->id,
-            ]);
-            $claim->update([
-                'claim_no' => 'RMB-'.str_replace('-', '', substr($payrollMonth, 0, 7)).'-'.str_pad((string) $claim->id, 6, '0', STR_PAD_LEFT),
-            ]);
+        $receiptPath = null;
+        try {
+            $claim = DB::transaction(function () use ($validated, $employee, $payrollMonth, $request, &$receiptPath) {
+                $receiptPath = $request->file('receipt')->store('reimbursements/receipts', 'private');
+                if (! $receiptPath) {
+                    throw new RuntimeException('Bukti nota gagal disimpan.');
+                }
 
-            return $claim;
-        });
+                $claim = ReimbursementClaim::query()->create([
+                    'employee_id' => $employee->id,
+                    'expense_date' => $validated['expense_date'],
+                    'payroll_month' => $payrollMonth,
+                    'category' => $validated['category'],
+                    'purpose' => $validated['purpose'],
+                    'description' => $validated['description'],
+                    'amount' => $validated['amount'],
+                    'receipt_reference' => $validated['receipt_reference'] ?? null,
+                    'receipt_path' => $receiptPath,
+                    'notes' => $validated['notes'] ?? null,
+                    'status' => 'pending',
+                    'created_by' => $request->user()->id,
+                ]);
+                $claim->update([
+                    'claim_no' => 'RMB-'.str_replace('-', '', substr($payrollMonth, 0, 7)).'-'.str_pad((string) $claim->id, 6, '0', STR_PAD_LEFT),
+                ]);
+
+                return $claim;
+            });
+        } catch (Throwable $exception) {
+            if (is_string($receiptPath) && $receiptPath !== '') {
+                Storage::disk('private')->delete($receiptPath);
+            }
+
+            throw $exception;
+        }
 
         return redirect()->route('mobile.reimbursements')
             ->with('success', "Pengajuan reimbursement {$claim->claim_no} berhasil dikirim untuk ditinjau.");
