@@ -43,7 +43,7 @@ class MasterController extends Controller
             'supplier' => ['rows' => Supplier::latest()->get()],
             'customer' => ['rows' => Customer::latest()->get()],
             'doctor' => ['rows' => Doctor::with('customer')->latest()->get(), 'customers' => Customer::whereIn('category', ['rumah_sakit', 'klinik'])->where('status', 'aktif')->orderBy('name')->get()],
-            'pegawai' => ['rows' => Employee::latest()->get()],
+            'pegawai' => ['rows' => Employee::with('user')->latest()->get()],
             'rekening' => ['rows' => FinancialAccount::with('coa')->latest()->get(), 'coas' => Coa::orderBy('code')->get()],
             'erp' => ['rows' => ErpTransactionCode::with('coa')->latest()->get(), 'coas' => Coa::orderBy('code')->get()],
         };
@@ -127,6 +127,10 @@ class MasterController extends Controller
         $allowed = ['users', 'coa', 'kategori', 'lokasi', 'barang', 'supplier', 'customer', 'doctor', 'pegawai', 'rekening', 'erp'];
         abort_unless(in_array($type, $allowed, true), 404);
 
+        if ($type === 'pegawai') {
+            return $this->storeEmployee($request, $request->integer('id'), $audit);
+        }
+
         $payload = $request->except(['_token', 'id', 'password', 'role']);
         $id = $request->integer('id');
 
@@ -151,7 +155,6 @@ class MasterController extends Controller
                 'supplier' => [Supplier::class, ['code' => 'required|max:50', 'name' => 'required|max:150', 'email' => 'nullable|email', 'status' => 'nullable|max:30']],
                 'customer' => [Customer::class, ['code' => 'nullable|max:50', 'name' => 'required|max:150', 'category' => 'required|in:rumah_sakit,klinik,pt,cv,perorangan', 'email' => 'nullable|email', 'status' => 'nullable|max:30']],
                 'doctor' => [Doctor::class, ['customer_id' => 'required|exists:customers,id', 'code' => 'nullable|max:30', 'name' => 'required|max:150', 'fee_percent' => 'required|numeric|min:0|max:100', 'is_active' => 'nullable|boolean']],
-                'pegawai' => [Employee::class, ['employee_no' => 'required|max:30', 'name' => 'required|max:150', 'status' => 'nullable|in:aktif,nonaktif']],
                 'rekening' => [FinancialAccount::class, ['code' => 'required|max:30', 'name' => 'required|max:150', 'opening_balance' => 'nullable|numeric', 'current_balance' => 'nullable|numeric', 'coa_id' => 'nullable|exists:coas,id', 'is_active' => 'nullable|boolean']],
                 'erp' => [ErpTransactionCode::class, ['code' => 'required|max:50', 'name' => 'required|max:150', 'direction' => 'required|in:in,out', 'coa_id' => 'nullable|exists:coas,id', 'is_active' => 'nullable|boolean']],
             };
@@ -221,6 +224,85 @@ class MasterController extends Controller
         }
 
         return back()->with('success', 'Data berhasil disimpan.');
+    }
+
+    private function storeEmployee(Request $request, int $id, AuditService $audit)
+    {
+        $employee = $id ? Employee::with('user')->findOrFail($id) : new Employee();
+        $account = $employee->user;
+        $validated = $request->validate([
+            'employee_no' => ['required', 'string', 'max:30'],
+            'name' => ['required', 'string', 'max:150'],
+            'position' => ['nullable', 'string', 'max:255'],
+            'phone' => ['nullable', 'string', 'max:255'],
+            'email' => ['nullable', 'email', 'max:255'],
+            'address' => ['nullable', 'string'],
+            'status' => ['nullable', 'in:aktif,nonaktif'],
+            'login_username' => ['nullable', 'string', 'max:80', Rule::unique('users', 'username')->ignore($account?->id)],
+            'login_password' => ['nullable', 'string', 'min:8'],
+            'login_status' => ['nullable', 'in:aktif,nonaktif'],
+            'remove_login_access' => ['nullable', 'boolean'],
+        ]);
+        $loginUsername = trim((string) ($validated['login_username'] ?? ''));
+        $loginPassword = $validated['login_password'] ?? null;
+        if (! $account && $loginUsername !== '' && ! $loginPassword) {
+            throw ValidationException::withMessages([
+                'login_password' => 'Password wajib diisi saat membuat akun login pegawai.',
+            ]);
+        }
+        if (! $account && $loginUsername === '' && $loginPassword) {
+            throw ValidationException::withMessages([
+                'login_username' => 'Username wajib diisi saat membuat akun login pegawai.',
+            ]);
+        }
+
+        $old = $employee->exists ? $employee->toArray() : null;
+        $employeeFields = collect($validated)
+            ->only(['employee_no', 'name', 'position', 'phone', 'email', 'address', 'status'])
+            ->all();
+        $removeLoginAccess = (bool) ($validated['remove_login_access'] ?? false);
+
+        DB::transaction(function () use ($employee, $account, $employeeFields, $loginUsername, $loginPassword, $validated, $removeLoginAccess) {
+            $employee->fill($employeeFields);
+            $employee->save();
+
+            if ($removeLoginAccess) {
+                if ($account) {
+                    $employee->user()->dissociate();
+                    $employee->save();
+                }
+
+                return;
+            }
+
+            if ($account) {
+                if ($loginUsername !== '') {
+                    $account->username = $loginUsername;
+                }
+                if ($loginPassword) {
+                    $account->password = Hash::make($loginPassword);
+                }
+                if (isset($validated['login_status'])) {
+                    $account->status = $validated['login_status'];
+                }
+                $account->name = $employee->name;
+                $account->save();
+            } elseif ($loginUsername !== '') {
+                $account = User::query()->create([
+                    'username' => $loginUsername,
+                    'name' => $employee->name,
+                    'password' => Hash::make($loginPassword),
+                    'status' => $validated['login_status'] ?? 'aktif',
+                ]);
+                $employee->user()->associate($account);
+                $employee->save();
+            }
+        });
+
+        $employee->refresh();
+        $audit->record($employee, $id ? 'updated' : 'created', $old, $employee->toArray(), 'Master pegawai dan akses login disimpan');
+
+        return back()->with('success', 'Data pegawai dan akses login berhasil disimpan.');
     }
 
     public function assignUserRoles(Request $request)
@@ -309,6 +391,15 @@ class MasterController extends Controller
                     ->where('location_id', $model->id)
                     ->update(['location_id' => null]);
             }
+        }
+        if ($type === 'pegawai') {
+            DB::transaction(function () use ($model) {
+                $model->user()->dissociate();
+                $model->save();
+                $model->delete();
+            });
+
+            return back()->with('success', 'Data berhasil dihapus.');
         }
         $model->delete();
         return back()->with('success', 'Data berhasil dihapus.');

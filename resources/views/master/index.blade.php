@@ -101,7 +101,7 @@
                                     @elseif($type === 'doctor')
                                         <th>Kode</th><th>Nama Dokter</th><th>Rumah Sakit/Klinik</th><th>Spesialis</th><th>Fee</th><th>Status</th>
                                     @elseif($type === 'pegawai')
-                                        <th>NIP</th><th>Nama Pegawai</th><th>Jabatan</th><th>Telepon</th><th>Status</th>
+                                        <th>NIP</th><th>Nama Pegawai</th><th>Jabatan</th><th>Telepon</th><th>Akun Mobile</th><th>Status</th>
                                     @elseif($type === 'rekening')
                                         <th>Kode</th><th>Nama Rekening</th><th>Bank</th><th>No. Rekening</th><th>Saldo Awal</th><th>Saldo</th><th>Status</th>
                                     @elseif($type === 'supplier')
@@ -164,6 +164,14 @@
                                             <td>{{ $row->name }}</td>
                                             <td>{{ $row->position ?: '-' }}</td>
                                             <td>{{ $row->phone ?: '-' }}</td>
+                                            <td>
+                                                @if($row->user)
+                                                    {{ $row->user->username }}
+                                                    <span class="badge {{ $row->user->status === 'aktif' && $row->status === 'aktif' ? 'bg-success' : 'bg-secondary' }}">{{ $row->user->status === 'aktif' && $row->status === 'aktif' ? 'Aktif' : 'Nonaktif' }}</span>
+                                                @else
+                                                    Belum dibuat
+                                                @endif
+                                            </td>
                                             <td><span class="badge {{ $row->status !== 'nonaktif' ? 'bg-success' : 'bg-secondary' }}">{{ ucfirst($row->status ?: 'aktif') }}</span></td>
                                         @elseif($type === 'rekening')
                                             <td>{{ $row->code }}</td>
@@ -288,6 +296,11 @@
                             <div class="col-md-6"><label class="form-label">Telepon</label><input name="phone" class="form-control form-control-sm"></div>
                             <div class="col-md-6"><label class="form-label">Email</label><input name="email" type="email" class="form-control form-control-sm"></div>
                             <div class="col-md-6"><label class="form-label">Alamat</label><input name="address" class="form-control form-control-sm"></div>
+                            <div class="col-12"><hr class="my-1"><strong>Akun Login Pegawai</strong><small class="d-block text-muted">Akun ini digunakan untuk masuk ke Pandawa Mobile.</small></div>
+                            <div class="col-md-6"><label class="form-label">Username</label><input name="login_username" class="form-control form-control-sm" maxlength="80" autocomplete="off"></div>
+                            <div class="col-md-6"><label class="form-label">Password</label><input name="login_password" type="password" class="form-control form-control-sm" minlength="8" autocomplete="new-password"><small class="text-muted">Minimal 8 karakter. Saat edit, kosongkan agar password tetap.</small></div>
+                            <div class="col-md-6"><label class="form-label">Status login</label><select name="login_status" class="form-select form-select-sm"><option value="aktif">Aktif</option><option value="nonaktif">Nonaktif</option></select></div>
+                            <div class="col-12 d-none" id="removeEmployeeLoginWrap"><div class="form-check"><input class="form-check-input" type="checkbox" name="remove_login_access" value="1" id="removeEmployeeLogin"><label class="form-check-label text-danger" for="removeEmployeeLogin">Cabut akses login Mobile (akun user tetap tersimpan)</label></div></div>
                         @elseif($type === 'rekening')
                             <div class="col-md-4"><label class="form-label">Kode <span class="text-danger">*</span></label><input name="code" class="form-control form-control-sm" required></div>
                             <div class="col-md-8"><label class="form-label">Nama Rekening <span class="text-danger">*</span></label><input name="name" class="form-control form-control-sm" required></div>
@@ -359,6 +372,21 @@
         const modalElement = document.getElementById('masterModal');
         const masterModal = bootstrap.Modal.getOrCreateInstance(modalElement);
         const form = document.getElementById('masterForm');
+        @if($type === 'pegawai')
+            const loginUsername = form.querySelector('[name="login_username"]');
+            const loginPassword = form.querySelector('[name="login_password"]');
+            const removeLoginAccess = form.querySelector('[name="remove_login_access"]');
+            const removeLoginWrap = document.getElementById('removeEmployeeLoginWrap');
+            let hasLinkedLogin = false;
+
+            function updateLoginRequirements() {
+                loginUsername.required = hasLinkedLogin && !removeLoginAccess.checked;
+                loginPassword.required = !hasLinkedLogin && loginUsername.value.trim() !== '';
+            }
+
+            loginUsername.addEventListener('input', updateLoginRequirements);
+            removeLoginAccess.addEventListener('change', updateLoginRequirements);
+        @endif
         @if($type !== 'coa')
             $('#masterTable').DataTable({
                 responsive: true,
@@ -442,6 +470,13 @@
                 password.required = true;
                 document.querySelector('.password-required').classList.remove('d-none');
             }
+            @if($type === 'pegawai')
+                hasLinkedLogin = false;
+                removeLoginAccess.checked = false;
+                removeLoginWrap.classList.add('d-none');
+                form.querySelector('[name="login_status"]').value = 'aktif';
+                updateLoginRequirements();
+            @endif
         }
 
         document.getElementById('btnAddMaster').addEventListener('click', function () {
@@ -460,6 +495,14 @@
                     if (!field || key === 'roles') return;
                     field.value = row[key] === true ? '1' : (row[key] === false ? '0' : (row[key] ?? ''));
                 });
+
+                @if($type === 'pegawai')
+                    hasLinkedLogin = Boolean(row.user_id && row.user);
+                    loginUsername.value = row.user ? row.user.username : '';
+                    form.querySelector('[name="login_status"]').value = row.user ? row.user.status : 'aktif';
+                    removeLoginWrap.classList.toggle('d-none', !hasLinkedLogin);
+                    updateLoginRequirements();
+                @endif
 
                 @if($type === 'users')
                     const role = row.roles && row.roles.length ? row.roles[0].name : '';

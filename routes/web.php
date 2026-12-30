@@ -15,7 +15,26 @@ use App\Http\Controllers\SaleController;
 use App\Http\Controllers\SettingController;
 use App\Http\Controllers\SettingsController;
 use App\Http\Controllers\StockOpnameController;
+use App\Http\Controllers\EmployeeMobileController;
+use App\Http\Middleware\EnsureEmployeeMobileAccess;
 use Illuminate\Support\Facades\Route;
+
+Route::domain(config('mobile.domain'))->name('mobile.')->group(function () {
+    Route::get('/login', [EmployeeMobileController::class, 'login'])->name('login');
+    Route::post('/login', [EmployeeMobileController::class, 'authenticate'])->middleware('throttle:5,1')->name('authenticate');
+
+    Route::middleware(EnsureEmployeeMobileAccess::class)->group(function () {
+        Route::get('/', [EmployeeMobileController::class, 'dashboard'])->name('dashboard');
+        Route::post('/logout', [EmployeeMobileController::class, 'logout'])->name('logout');
+        Route::get('/presensi', [EmployeeMobileController::class, 'attendance'])->name('attendance');
+        Route::post('/presensi/masuk', [EmployeeMobileController::class, 'checkIn'])->name('attendance.check-in');
+        Route::post('/presensi/pulang', [EmployeeMobileController::class, 'checkOut'])->name('attendance.check-out');
+        Route::get('/izin', [EmployeeMobileController::class, 'leaveRequests'])->name('leave-requests');
+        Route::post('/izin', [EmployeeMobileController::class, 'storeLeaveRequest'])->name('leave-requests.store');
+        Route::get('/reimbursement', [EmployeeMobileController::class, 'reimbursements'])->name('reimbursements');
+        Route::post('/reimbursement', [EmployeeMobileController::class, 'storeReimbursement'])->name('reimbursements.store');
+    });
+});
 
 Route::get('/', fn () => redirect()->route('login'));
 Route::middleware('guest')->group(function () {
